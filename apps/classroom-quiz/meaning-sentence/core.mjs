@@ -14,7 +14,7 @@ export const MODES = {
     title: "發音測驗",
     mission: "01",
     track: "課堂測驗",
-    lead: "看圖與文字拼寫，用族語念出完整句，每題只錄一次。"
+    lead: "看圖與文字拼寫，用族語念出完整句。"
   },
   retell: {
     title: "跟唸",
@@ -141,6 +141,7 @@ export function reportDetail(result) {
   if (result?.mode === "reply" && result?.type === "semantic") parts.push("有答到問句");
   if (result?.mode === "reply" && result?.type === "retry") parts.push("沒有答到問句");
   if (!parts.length && result?.type === "retry") parts.push("與教材不同");
-  if (result?.type === "unavailable") parts.push("這題沒有完成判定");
+  if (result?.unanswered) parts.push("這題尚未作答");
+  else if (result?.type === "unavailable") parts.push("這題沒有完成判定");
   return parts.join("。");
 }

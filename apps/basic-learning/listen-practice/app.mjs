@@ -1,7 +1,7 @@
-import { createQuestionDeck } from "../body-parts-practice/core.mjs";
 import { DIALECTS, ETHNICITIES, dialectById } from "../body-parts-practice/dialects.mjs";
 import { THEMES, loadThemeShards, recordsForTheme, themeById } from "../body-parts-practice/themes.mjs";
 import { listenRecords, pickChoices } from "./core.mjs";
+import { createRoundHistory } from "../../shared/question-session.mjs";
 
 const $ = (selector) => document.querySelector(selector);
 const ui = {
@@ -9,11 +9,11 @@ const ui = {
   themes: $("#themes"), themeGrid: $("#theme-grid"), modes: $("#modes"), modeGrid: $("#mode-grid"),
   quiz: $("#quiz"), label: $("#dialect-label"), progress: $("#progress"), title: $("#question-title"),
   replay: $("#replay"), audioState: $("#audio-state"), player: $("#player"),
-  choices: $("#choices"), result: $("#result"), next: $("#next")
+  choices: $("#choices"), result: $("#result"), prev: $("#prev"), next: $("#next")
 };
 
 let selectedDialect, selectedTheme, selectedMode, shards, records = [];
-let question, deck, choices = [], roundSize = 0, answeredCount = 0, answered = false;
+let question, history, states = [], choices = [], roundSize = 0, currentIndex = 0, answered = false;
 
 ui.ethnicity.insertAdjacentHTML("beforeend", ETHNICITIES.map((name) => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join(""));
 
@@ -82,58 +82,85 @@ async function loadThemes() {
 
 ui.start.addEventListener("click", () => {
   if (records.length < 3) return;
-  deck = createQuestionDeck(records);
+  history = createRoundHistory(records);
+  states = [];
   roundSize = records.length;
-  answeredCount = 0;
+  currentIndex = -1;
   ui.quiz.hidden = false;
-  nextQuestion();
+  showQuestion(0);
   ui.quiz.scrollIntoView({ behavior: reduced() ? "auto" : "smooth" });
 });
 
-function nextQuestion() {
-  question = deck.next();
-  answeredCount += 1;
-  answered = false;
-  choices = pickChoices(question, records);
+function showQuestion(targetIndex) {
+  currentIndex = Math.max(0, targetIndex);
+  question = history.ensure(currentIndex);
+  const saved = states[currentIndex] || {};
+  answered = Boolean(saved.chosenId);
+  choices = saved.choices || pickChoices(question, records);
+  if (!saved.choices) states[currentIndex] = { choices };
   ui.label.textContent = `${selectedDialect.ethnicity} · ${selectedDialect.name} · ${selectedTheme.name} · ${selectedMode === "picture" ? "選圖" : "選意思"}`;
-  ui.progress.textContent = `本輪 ${answeredCount} / ${roundSize}`;
+  ui.progress.textContent = `本輪 ${(currentIndex % roundSize) + 1} / ${roundSize}`;
   ui.title.textContent = selectedMode === "picture" ? "聽到的是哪一張圖？" : "聽到的是哪個意思？";
   ui.result.hidden = true;
-  ui.next.hidden = true;
-  renderChoices();
-  playAudio(true);
+  if (ui.prev) {
+    ui.prev.hidden = false;
+    ui.prev.disabled = currentIndex <= 0;
+  }
+  ui.next.hidden = false;
+  renderChoices(saved.chosenId);
+  if (saved.chosenId) {
+    showAnswerFeedback(saved.chosenId === question.id);
+  }
+  playAudio(!saved.chosenId);
 }
 
-function renderChoices() {
+function renderChoices(chosenId = null) {
   ui.choices.dataset.mode = selectedMode;
   ui.choices.innerHTML = choices.map((item, index) => selectedMode === "picture"
     ? `<button type="button" class="choice choice--picture" data-id="${escapeHtml(item.id)}"><img src="${escapeHtml(item.imageSrc)}" alt="選項 ${index + 1}"></button>`
     : `<button type="button" class="choice" data-id="${escapeHtml(item.id)}">${escapeHtml(item.chineseText)}</button>`
   ).join("");
+  if (chosenId) {
+    const correct = chosenId === question.id;
+    for (const item of ui.choices.querySelectorAll("button")) {
+      item.disabled = true;
+      if (item.dataset.id === question.id) item.dataset.correct = "true";
+      else if (item.dataset.id === chosenId && !correct) item.dataset.wrong = "true";
+    }
+  }
+}
+
+function showAnswerFeedback(correct) {
+  ui.result.hidden = false;
+  ui.result.dataset.state = correct ? "exact" : "retry";
+  ui.result.innerHTML = correct
+    ? "<strong>答對了！</strong><p>可以再聽一次，或進入下一題。</p>"
+    : `<strong>再聽一次</strong><p>正解是「${escapeHtml(question.chineseText)}」。</p>`;
 }
 
 ui.choices.addEventListener("click", (event) => {
   const button = event.target.closest("button[data-id]");
   if (!button || answered) return;
   answered = true;
-  const correct = button.dataset.id === question.id;
+  const chosenId = button.dataset.id;
+  states[currentIndex] = { ...(states[currentIndex] || {}), choices, chosenId };
+  const correct = chosenId === question.id;
   for (const item of ui.choices.querySelectorAll("button")) {
     item.disabled = true;
     if (item.dataset.id === question.id) item.dataset.correct = "true";
     else if (item === button && !correct) item.dataset.wrong = "true";
   }
-  ui.result.hidden = false;
-  ui.result.dataset.state = correct ? "exact" : "retry";
-  ui.result.innerHTML = correct
-    ? "<strong>答對了！</strong><p>可以再聽一次，或進入下一題。</p>"
-    : `<strong>再聽一次</strong><p>正解是「${escapeHtml(question.chineseText)}」。</p>`;
+  showAnswerFeedback(correct);
   ui.next.hidden = false;
 });
 
 ui.replay.addEventListener("click", () => playAudio(false));
+ui.prev?.addEventListener("click", () => {
+  if (currentIndex <= 0) return;
+  showQuestion(currentIndex - 1);
+});
 ui.next.addEventListener("click", () => {
-  if (answeredCount >= roundSize) answeredCount = 0;
-  nextQuestion();
+  showQuestion(currentIndex + 1);
 });
 
 function playAudio(fromNewQuestion) {
@@ -168,7 +195,9 @@ function resetQuiz() {
   selectedMode = undefined;
   shards = undefined;
   records = [];
-  deck = undefined;
+  history = undefined;
+  states = [];
+  currentIndex = 0;
   question = undefined;
   ui.quiz.hidden = true;
   ui.themes.hidden = true;

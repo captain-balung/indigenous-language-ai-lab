@@ -1,4 +1,5 @@
-import { buildTokenCounts, createQuestionDeck, createSingleFlight, judgeAnswer } from "../body-parts-practice/core.mjs";
+import { createSingleFlight, judgeAnswer } from "../body-parts-practice/core.mjs";
+import { buildTokenCounts } from "../body-parts-practice/core.mjs";
 import { DIALECTS, ETHNICITIES, dialectById } from "../body-parts-practice/dialects.mjs";
 import { THEMES, loadThemeShards, recordsForTheme, themeById } from "../body-parts-practice/themes.mjs";
 import {
@@ -7,6 +8,7 @@ import {
 } from "./asr.mjs";
 import { judgeAiMeaning } from "../../shared/semantic-meaning.mjs";
 import { createHintPanel } from "../../shared/hint.mjs";
+import { createRecordingStore, createRoundHistory, mountSelfPlayback } from "../../shared/question-session.mjs";
 
 const API = "https://ai3.iformosa.com.tw/formosan_ai/api.php";
 const $ = (selector) => document.querySelector(selector);
@@ -16,17 +18,20 @@ const ui = {
   quiz: $("#quiz"), label: $("#dialect-label"), progress: $("#progress"),
   image: $("#question-image"), replay: $("#replay"), audioState: $("#audio-state"), player: $("#player"),
   hintToggle: $(".hint-toggle"), hintPanel: $("#hint-panel"),
-  record: $("#record"), recordLabel: $("#record-label"), time: $("#record-time"),
+  record: $("#record"), recordLabel: $("#record-label"),
+  listenSelf: $("#listen-self"), selfPlayer: $("#self-player"), time: $("#record-time"),
   state: $("#record-state"), stateText: $("#record-state-text"),
-  rerecord: $("#rerecord"), result: $("#result"),
-  retry: $("#retry"), reveal: $("#reveal"), next: $("#next"), model: $("#model-answer")
+  result: $("#result"),
+  prev: $("#prev"), retry: $("#retry"), reveal: $("#reveal"), next: $("#next"), model: $("#model-answer")
 };
 
-let selectedDialect, selectedTheme, shards, records = [], tokenCounts = null, question, deck, roundSize = 0, answeredCount = 0, pending = false;
+let selectedDialect, selectedTheme, shards, records = [], tokenCounts = null, question, history, states = [], roundSize = 0, currentIndex = 0, pending = false, attempt = 0;
 let translationCodes = new Set(DIALECTS.map((d) => d.code));
 let asrAudit = null;
 let recorder = null, mediaStream = null, chunks = [], startedAt = 0, timer = null;
 let recordedBlob = null, lastHeard = null;
+let recordingStore = createRecordingStore();
+let selfPlayback = null;
 
 const hint = createHintPanel({
   toggle: ui.hintToggle,
@@ -57,6 +62,12 @@ function setState(key, override) {
 
 async function init() {
   ui.ethnicity.insertAdjacentHTML("beforeend", ETHNICITIES.map((name) => `<option value="${name}">${name}</option>`).join(""));
+  selfPlayback = mountSelfPlayback({
+    container: document.querySelector(".speak-card"),
+    button: ui.listenSelf,
+    audioEl: ui.selfPlayer,
+    onBeforePlay: () => stopAudio()
+  });
 
   if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
     ui.api.textContent = "△ 這個瀏覽器不支援錄音。請改用看圖練習，或換用支援錄音的瀏覽器。";
@@ -182,28 +193,55 @@ function updateStart() {
 
 ui.start.addEventListener("click", () => {
   if (!records.length) { showResult("unavailable", "此主題目前沒有完整圖卡，暫停出題。"); return; }
-  deck = createQuestionDeck(records);
+  recordingStore.clearAll();
+  selfPlayback?.setSource(null);
+  history = createRoundHistory(records);
+  states = [];
   roundSize = records.length;
-  answeredCount = 0;
+  currentIndex = -1;
   ui.quiz.hidden = false;
   nextQuestion();
   ui.quiz.scrollIntoView({ behavior: reduced() ? "auto" : "smooth" });
 });
 
-function nextQuestion() {
-  question = deck.next();
-  answeredCount += 1;
+function showQuestion(targetIndex) {
+  currentIndex = Math.max(0, targetIndex);
+  question = history.ensure(currentIndex);
+  attempt += 1;
   pending = false;
+  const saved = states[currentIndex] || {};
+  const savedRec = recordingStore.get(currentIndex);
   ui.label.textContent = `${selectedDialect.ethnicity} · ${selectedDialect.name} · ${selectedTheme.name}`;
-  ui.progress.textContent = `本輪 ${answeredCount} / ${roundSize}`;
+  const inRound = (currentIndex % roundSize) + 1;
+  ui.progress.textContent = `本輪 ${inRound} / ${roundSize}`;
   ui.image.src = question.imageSrc;
   ui.image.alt = `請辨認圖片（${selectedTheme.name}，${selectedDialect.name}）`;
   hint.render({ chinese: question.chineseText, indigenous: question.indigenousText });
   clearRecording();
-  ui.result.hidden = ui.retry.hidden = ui.reveal.hidden = ui.next.hidden = ui.model.hidden = true;
+  recordedBlob = savedRec?.blob ?? null;
+  lastHeard = saved.heard ?? null;
+  selfPlayback?.setSource(savedRec?.url || null);
+  selfPlayback?.setBusy(false);
   ui.record.disabled = false;
+  ui.recordLabel.textContent = savedRec ? "再錄一次" : "開始錄音";
+  if (savedRec) setState("recorded", "錄音完成");
+  ui.result.hidden = ui.retry.hidden = ui.reveal.hidden = ui.model.hidden = true;
+  if (ui.prev) {
+    ui.prev.hidden = false;
+    ui.prev.disabled = currentIndex <= 0;
+  }
+  ui.next.hidden = false;
+  ui.next.textContent = "下一題 →";
   resetModelAudio();
+  if (saved.result) {
+    renderResult(saved.result, saved.heard);
+  }
   ui.record.focus();
+}
+
+function nextQuestion() {
+  clearRecording();
+  showQuestion(currentIndex + 1);
 }
 
 function resetModelAudio() {
@@ -215,6 +253,7 @@ function resetModelAudio() {
 
 ui.replay.addEventListener("click", () => {
   if (!question?.audioUrl) return;
+  selfPlayback?.stop();
   ui.player.src = question.audioUrl;
   setAudioState("playing", "播放中…");
   const play = ui.player.play();
@@ -259,6 +298,7 @@ async function requestMicrophone() {
 ui.record.addEventListener("click", async () => {
   if (recorder?.state === "recording") { recorder.stop(); return; }
   ui.player.pause();
+  selfPlayback?.stop();
   if (ui.audioState.dataset.state === "playing") setAudioState("ended", "已停止播放");
   try {
     mediaStream = await requestMicrophone();
@@ -279,6 +319,7 @@ ui.record.addEventListener("click", async () => {
   recorder.start();
   startedAt = Date.now();
   timer = setInterval(tick, 250);
+  selfPlayback?.setBusy(true);
   ui.record.classList.add("is-recording");
   ui.recordLabel.textContent = "停止錄音";
   setState("recording");
@@ -293,24 +334,24 @@ function finishRecording() {
   clearInterval(timer);
   mediaStream?.getTracks().forEach((track) => track.stop());
   recordedBlob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
+  const saved = recordingStore.set(currentIndex, recordedBlob);
+  selfPlayback?.setSource(saved?.url || null);
+  selfPlayback?.setBusy(true);
   ui.record.classList.remove("is-recording");
   ui.record.disabled = true;
-  ui.recordLabel.textContent = "已錄音";
-  ui.rerecord.hidden = true;
+  ui.recordLabel.textContent = "再錄一次";
   setState("recorded");
   runFlow();
 }
-
-ui.rerecord.addEventListener("click", () => { clearRecording(); ui.record.focus(); });
 
 function clearRecording() {
   recordedBlob = null;
   lastHeard = null;
   chunks = [];
+  selfPlayback?.setSource(null);
   ui.record.classList.remove("is-recording");
   ui.recordLabel.textContent = "開始錄音";
   ui.time.textContent = "00:00";
-  ui.rerecord.hidden = true;
   setState("idle");
 }
 
@@ -338,16 +379,22 @@ async function convertToAsrWav(blob) {
 ui.retry.addEventListener("click", () => { runFlow(); });
 
 const runFlow = createSingleFlight(async () => {
-  if (!recordedBlob || pending) return;
+  const current = attempt;
+  const targetIndex = currentIndex;
+  const targetQuestion = question;
+  const blobToUse = recordedBlob ?? recordingStore.get(targetIndex)?.blob;
+  if (!blobToUse || pending || !targetQuestion) return;
   pending = true;
   ui.retry.disabled = true;
   ui.record.disabled = true;
+  selfPlayback?.setBusy(true);
 
   let wav;
   setState("converting");
   try {
-    wav = await convertToAsrWav(recordedBlob);
+    wav = await convertToAsrWav(blobToUse);
   } catch (error) {
+    if (current !== attempt) { finishFlow(); return; }
     // 轉檔失敗絕不靜默送出原始錄音——那正是辨識不準的來源
     setState("failed", "轉檔失敗，沒有送出");
     showResult("unavailable",
@@ -355,15 +402,18 @@ const runFlow = createSingleFlight(async () => {
     finishFlow();
     return;
   }
+  if (current !== attempt) { finishFlow(); return; }
 
   setState("transcribing");
-  const slowHint = setTimeout(() => setState("slow"), SLOW_HINT_AFTER_MS);
+  const slowHint = setTimeout(() => { if (current === attempt) setState("slow"); }, SLOW_HINT_AFTER_MS);
   let heard;
   try {
     heard = await transcribe(wav, selectedDialect.ethnicity);
+    if (current !== attempt) { finishFlow(); return; }
     lastHeard = heard;
   } catch (error) {
     clearTimeout(slowHint);
+    if (current !== attempt) { finishFlow(); return; }
     setState("failed", "這次沒有辨識成功");
     showResult("unavailable", `目前無法辨識（${error.message}），你的答案尚未被判錯。錄音仍保留，可以直接重試判定，或重新錄音。`);
     ui.retry.hidden = false;
@@ -374,12 +424,14 @@ const runFlow = createSingleFlight(async () => {
 
   const result = await judgeAnswer({
     answer: heard,
-    question,
+    question: targetQuestion,
     translate: (text) => translateToZh(text, selectedDialect.code),
     ethnicity: selectedDialect.ethnicity,
     aiJudge: judgeAiMeaning,
     tokenCounts
   });
+  if (current !== attempt) { finishFlow(); return; }
+  states[targetIndex] = { result, heard };
   renderResult(result, heard);
   finishFlow();
 });
@@ -388,6 +440,8 @@ function finishFlow() {
   pending = false;
   ui.retry.disabled = false;
   ui.record.disabled = false;
+  ui.recordLabel.textContent = recordingStore.get(currentIndex) ? "再錄一次" : "開始錄音";
+  selfPlayback?.setBusy(false);
 }
 
 async function transcribe(wav, ethnicity) {
@@ -475,12 +529,16 @@ ui.reveal.addEventListener("click", () => {
   ui.model.innerHTML = `<strong>教材答案</strong><p>${escapeHtml(question.indigenousText)}</p><small>${escapeHtml(question.chineseText)}</small>`;
 });
 
-ui.next.addEventListener("click", () => { if (answeredCount >= roundSize) answeredCount = 0; nextQuestion(); });
+ui.prev?.addEventListener("click", () => { if (currentIndex > 0) showQuestion(currentIndex - 1); });
+ui.next.addEventListener("click", () => { nextQuestion(); });
 
 function resetQuiz() {
+  attempt += 1;
   stopAudio();
+  selfPlayback?.stop();
+  recordingStore.clearAll();
   hint.close();
-  selectedDialect = undefined; deck = undefined; question = undefined; tokenCounts = null;
+  selectedDialect = undefined; history = undefined; states = []; question = undefined; tokenCounts = null; currentIndex = 0;
   ui.quiz.hidden = true;
   clearRecording();
   selectedTheme = undefined; shards = undefined; records = [];
@@ -502,6 +560,8 @@ function escapeHtml(value) { const div = document.createElement("div"); div.text
 
 window.addEventListener("pagehide", () => {
   stopAudio();
+  selfPlayback?.stop();
+  recordingStore.clearAll();
 });
 
 init().catch((error) => {

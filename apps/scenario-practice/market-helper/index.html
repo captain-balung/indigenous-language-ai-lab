@@ -78,6 +78,11 @@
               <button id="to-buy" type="button" class="primary" hidden>去購買 →</button>
               <button id="to-ask" type="button" hidden>← 再問價</button>
             </div>
+
+            <section id="history-panel" class="history-panel" aria-labelledby="history-title">
+              <h3 id="history-title">對話與輸入紀錄</h3>
+              <ul id="history-list" class="history-list"></ul>
+            </section>
           </div>
         </div>
 
@@ -118,9 +123,10 @@
                   <span id="record-time" class="record-state__time">00:00</span>
                   <span id="record-state-text">尚未錄音</span>
                 </div>
+                <button id="listen-self" class="self-play-btn" type="button" hidden>聽自己的錄音</button>
               </div>
+              <audio id="self-player"></audio>
               <p id="record-note" class="record-note" aria-live="polite"></p>
-              <button id="rerecord" type="button" hidden>重錄</button>
             </div>
 
             <div class="action-row">
@@ -128,6 +134,11 @@
               <button id="retry" type="button" hidden>再試一次</button>
             </div>
             <div id="result" class="result" hidden></div>
+            <div id="stuck-hint" class="stuck-hint" aria-live="polite" hidden>
+              <p id="stuck-hint-text" class="stuck-hint__text"></p>
+              <p id="stuck-hint-answer" class="stuck-hint__answer indigenous-text" hidden></p>
+              <button id="force-quote" type="button" hidden>請攤主直接報價</button>
+            </div>
           </div>
 
           <div id="cart-panel" class="cart-panel" hidden>

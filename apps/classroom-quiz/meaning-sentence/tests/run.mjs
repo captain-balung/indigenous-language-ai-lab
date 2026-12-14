@@ -28,6 +28,7 @@ assert.match(reportDetail({ mode: "retell", type: "semantic", heard: "mata", tra
 assert.match(reportDetail({ mode: "compose", type: "semantic", translation: "眼睛" }), /系統懂成：眼睛/);
 assert.match(reportDetail({ mode: "reply", type: "semantic", heard: "很好", translation: "很好" }), /有答到問句/);
 assert.equal(reportDetail({ type: "unavailable" }), "這題沒有完成判定");
+assert.equal(reportDetail({ type: "unavailable", unanswered: true }), "這題尚未作答");
 assert.match(reportDetail({ type: "word" }), /關鍵單字正確/);
 assert.deepEqual(tally([{ type: "word" }, { type: "retry" }, { type: "unavailable" }]), { passed: 1, scored: 2, skipped: 1, total: 3 }, "word 是通過的一種");
 

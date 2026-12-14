@@ -56,13 +56,15 @@
             <span id="record-time" class="record-state__time">00:00</span>
             <span id="record-state-text">尚未錄音</span>
           </div>
+          <button id="listen-self" class="self-play-btn" type="button" hidden>聽自己的錄音</button>
         </div>
+        <audio id="self-player"></audio>
       </div>
       <div class="submit-row">
         <button id="skip-audio" type="button" hidden>音檔無法播放，略過且不計分</button>
       </div>
       <div id="result" class="result" aria-live="polite" hidden></div>
-      <div class="quiz-actions"><button id="next" type="button" hidden>下一題 →</button></div>
+      <div class="quiz-actions"><button id="prev" type="button">← 上一題</button><button id="next" type="button">下一題 →</button></div>
     </section>
 
     <section id="report" class="panel" hidden aria-labelledby="report-title">

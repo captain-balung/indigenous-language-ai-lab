@@ -12,6 +12,7 @@
  */
 
 import { normalizeAnswer, indigenousEquals, isCaseMeaningful } from "../../basic-learning/body-parts-practice/core.mjs";
+import { scorePictureTalkHeuristic } from "../../shared/picture-talk-references.mjs";
 
 /** 官方及格標準原文，僅供對照，本站不據此推測結果。 */
 export const OFFICIAL = {
@@ -221,41 +222,11 @@ export function judgeShortAnswerTranslation(questionChinese, translation) {
  *
  * 作法：取雙方中文字的 bigram 重疊率（F1），再按比例換成 0–10 分。
  */
-export function scorePictureTalkTranslation(translation, referenceChinese) {
-  if (typeof translation !== "string" || !translation.trim()) {
-    return { points: null, maxPoints: PICTURE_TALK_MAX_POINTS, ratio: null, status: "undetermined" };
-  }
-  if (typeof referenceChinese !== "string" || !referenceChinese.trim()) {
-    return { points: null, maxPoints: PICTURE_TALK_MAX_POINTS, ratio: null, status: "undetermined" };
-  }
-
-  const left = chineseBigrams(translation);
-  const right = chineseBigrams(referenceChinese);
-  if (left.size === 0 || right.size === 0) {
-    return { points: 0, maxPoints: PICTURE_TALK_MAX_POINTS, ratio: 0, status: "scored" };
-  }
-
-  let overlap = 0;
-  for (const gram of left) if (right.has(gram)) overlap += 1;
-  const precision = overlap / left.size;
-  const recall = overlap / right.size;
-  const ratio = precision + recall === 0 ? 0 : (2 * precision * recall) / (precision + recall);
-  const points = Math.min(
-    PICTURE_TALK_MAX_POINTS,
-    Math.max(0, Math.round(ratio * PICTURE_TALK_MAX_POINTS)),
-  );
-
-  return { points, maxPoints: PICTURE_TALK_MAX_POINTS, ratio, status: "scored" };
-}
-
-function chineseBigrams(text) {
-  const chars = [...String(text).normalize("NFC").replace(/[^一-鿿]/g, "")];
-  const grams = new Set();
-  if (chars.length === 1) grams.add(chars[0]);
-  for (let index = 0; index < chars.length - 1; index += 1) {
-    grams.add(`${chars[index]}${chars[index + 1]}`);
-  }
-  return grams;
+export function scorePictureTalkTranslation(translation, referenceChinese, options = {}) {
+  return scorePictureTalkHeuristic(translation, referenceChinese, {
+    ...options,
+    maxPoints: PICTURE_TALK_MAX_POINTS,
+  });
 }
 
 function emptyListeningTally() {

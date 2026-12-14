@@ -22,6 +22,11 @@ const NAME_BY_CHAR = {
   "ʉ": "ʉ"
 };
 
+/** 純函式：顯示族語文字時把容易缺字或變成無襯線的 U+02BC (ʼ) 轉為標準撇號，搭配 Times New Roman 顯示喉塞音。 */
+export function formatGlottalDisplay(value) {
+  return String(value ?? "").replace(/\u02BC/g, "'");
+}
+
 /** 純函式：把 symbol 插進 value 的 start–end 範圍（等同先刪選取再插入），回傳新值與游標位置。 */
 export function insertSymbol(value, start, end, symbol) {
   const text = String(value ?? "");

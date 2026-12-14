@@ -86,4 +86,17 @@ const scored = describeCaption({
 assert.match(scored.aside, /練習評分 8 \/ 10/);
 assert.match(scored.aside, /內容大致相符/);
 
+const { activeSemanticJudge } = await import("../../../certification-mock/beginner-mock-exam/semantic-judge.mjs");
+const boyFishing = await activeSemanticJudge.scorePictureTalk({
+  tip: "我喜歡的活動",
+  referenceChinese: pools.beginner[0].chineseText,
+  referenceIndigenous: pools.beginner[0].indigenousText,
+  transcript: "mikulit tu buting",
+  translation: "有個小男孩在畫魚",
+  imageUrls: [pools.beginner[0].imageUrls[3]],
+  dialectCode: "ami",
+});
+assert.equal(boyFishing.status, "scored");
+assert.ok(boyFishing.points >= 8, `小男孩在畫魚在單張圖應判高分通過，實得 ${boyFishing.points}`);
+
 console.log("PASS: describe practice uses certification picture-talk items");

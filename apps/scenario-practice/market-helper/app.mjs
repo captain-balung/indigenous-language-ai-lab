@@ -5,11 +5,13 @@ import {
 } from "../../certification-mock/beginner-mock-exam/recorder.mjs";
 import {
   BARGAIN_REJECT, BRIEF_PLACEHOLDER, BUDGET, ROUND_SIZE,
-  addToCart, buildBrief, cartPieceCount, cartTotal, emptyCart, emptyUnlocks, giveFreeItem, judgeCheckout,
-  judgeStallUtterance, linePieces, matchItemName, pickRoundCatalog, priceLabel, priceQuote, settleBargain,
-  unlockDetail, unlockPrice
+  addToCart, buildBrief, cartPieceCount, cartTotal, emptyCart, emptyUnlocks, giveFreeItem,
+  hintForAttempts, judgeCheckout, judgeStallUtterance, linePieces, matchItemName, pickRoundCatalog,
+  pickVendorFallbackReply, priceLabel, priceQuote, settleBargain, unlockDetail, unlockPrice
 } from "./core.mjs";
 import { wireInputMode } from "../../shared/input-mode.mjs";
+import { formatGlottalDisplay } from "../../shared/symbol-keyboard.mjs";
+import { createRecordingStore, mountSelfPlayback } from "../../shared/question-session.mjs";
 
 const $ = (selector) => document.querySelector(selector);
 const ui = {
@@ -23,10 +25,14 @@ const ui = {
   speakPanel: $("#speak-panel"), turnTitle: $("#turn-title"), turnHint: $("#turn-hint"),
   replay: $("#replay"), audioState: $("#audio-state"), player: $("#player"),
   qtyRow: $("#qty-row"), qty: $("#qty"), qtyDec: $("#qty-dec"), qtyInc: $("#qty-inc"),
-  answer: $("#answer"), record: $("#record"), recordLabel: $("#record-label"), time: $("#record-time"),
+  answer: $("#answer"), record: $("#record"), recordLabel: $("#record-label"),
+  listenSelf: $("#listen-self"), selfPlayer: $("#self-player"), time: $("#record-time"),
   state: $("#record-state"), stateText: $("#record-state-text"), recordNote: $("#record-note"),
-  submit: $("#submit"), rerecord: $("#rerecord"), retry: $("#retry"),
+  submit: $("#submit"), retry: $("#retry"),
   result: $("#result"),
+  stuckHint: $("#stuck-hint"), stuckHintText: $("#stuck-hint-text"),
+  stuckHintAnswer: $("#stuck-hint-answer"), forceQuote: $("#force-quote"),
+  historyList: $("#history-list"),
   cartPanel: $("#cart-panel"), cartList: $("#cart-list"), cartTotal: $("#cart-total"), checkout: $("#checkout"),
   report: $("#report"), reportHeadline: $("#report-headline"), reportDetail: $("#report-detail"),
   reportMath: $("#report-math"), again: $("#again"), backSetupReport: $("#back-setup-report"),
@@ -57,6 +63,10 @@ let recorder = null;
 let translationCodes = new Set(DIALECTS.map((item) => item.code));
 let runEpoch = 0;
 let inputMode = null;
+let history = [];
+let wrongCounts = new Map();
+let recordingStore = createRecordingStore();
+let selfPlayback = null;
 
 function setState(key, override) {
   const [icon, text] = STATES[key] || STATES.idle;
@@ -90,9 +100,17 @@ async function init() {
   );
   applyBrief(BRIEF_PLACEHOLDER);
 
+  selfPlayback = mountSelfPlayback({
+    container: ui.inputVoice,
+    button: ui.listenSelf,
+    audioEl: ui.selfPlayer,
+    onBeforePlay: () => stopAudio()
+  });
+
   recorder = createRecorder({
-    onState(state) {
+    onState(state, blob) {
       if (state === "recording") {
+        selfPlayback?.setBusy(true);
         ui.record.classList.add("is-recording");
         ui.recordLabel.textContent = "停止錄音";
         setState("recording");
@@ -101,16 +119,18 @@ async function init() {
       if (state === "recorded") {
         ui.record.classList.remove("is-recording");
         ui.record.disabled = true;
-        ui.recordLabel.textContent = "已錄音";
-        ui.rerecord.hidden = true;
+        ui.recordLabel.textContent = "再錄一次";
+        const saved = recordingStore.set("latest", blob);
+        selfPlayback?.setSource(saved?.url || null);
+        selfPlayback?.setBusy(true);
         setState("recorded");
         updateSubmit();
         runFlow();
         return;
       }
+      if (blob) return;
       ui.record.classList.remove("is-recording");
-      ui.recordLabel.textContent = "開始錄音";
-      ui.rerecord.hidden = true;
+      ui.recordLabel.textContent = recordingStore.get("latest") ? "再錄一次" : "開始錄音";
       setState("idle");
       updateSubmit();
     },
@@ -123,8 +143,14 @@ async function init() {
     typePanel: ui.inputType,
     voicePanel: ui.inputVoice,
     onModeChange(mode) {
-      if (mode === "type") clearRecording();
-      else ui.answer.value = "";
+      if (mode === "type") {
+        selfPlayback?.stop();
+        clearRecording();
+      } else {
+        const savedRec = recordingStore.get("latest");
+        selfPlayback?.setSource(savedRec?.url || null);
+        ui.recordLabel.textContent = savedRec ? "再錄一次" : "開始錄音";
+      }
       updateSubmit();
       if (mode === "type") ui.answer.focus();
       else ui.record.focus();
@@ -205,11 +231,75 @@ function applyBrief(brief) {
   ui.hintText.hidden = !brief.hint;
 }
 
+function wrongKey(currentPhase, item) {
+  return `${currentPhase}:${item?.id || ""}`;
+}
+
+function renderStuckHint() {
+  const item = selectedItem();
+  const count = item ? (wrongCounts.get(wrongKey(phase, item)) || 0) : 0;
+  const hint = hintForAttempts({ phase, item, wrongCount: count });
+  if (!hint) {
+    ui.stuckHint.hidden = true;
+    ui.stuckHintAnswer.hidden = true;
+    ui.forceQuote.hidden = true;
+    return;
+  }
+  ui.stuckHint.hidden = false;
+  ui.stuckHintText.textContent = hint.message;
+  if (hint.indigenousAnswer) {
+    ui.stuckHintAnswer.hidden = false;
+    ui.stuckHintAnswer.textContent = formatGlottalDisplay(hint.indigenousAnswer);
+  } else {
+    ui.stuckHintAnswer.hidden = true;
+    ui.stuckHintAnswer.textContent = "";
+  }
+  ui.forceQuote.hidden = !hint.canForceUnlockQuote;
+}
+
+function renderHistory() {
+  if (!history.length) {
+    ui.historyList.innerHTML = "<li class=\"history-empty\">還沒有輸入紀錄，選好貨品試著問價或購買吧。</li>";
+    return;
+  }
+  ui.historyList.innerHTML = [...history].reverse().map((entry) => {
+    const phaseText = entry.phase === "ask" ? "問價" : "購買";
+    const zhLine = entry.translation
+      ? `<p class="history-item__zh">翻譯中文：${escapeHtml(entry.translation)}</p>`
+      : "";
+    return `<li class="history-item" data-ok="${entry.ok ? "true" : "false"}">
+      <div class="history-item__meta">
+        <span class="history-item__tag">${phaseText}</span>
+        <span>${escapeHtml(entry.itemName)}</span>
+        <span>${escapeHtml(entry.inputKind)}</span>
+      </div>
+      <p class="history-item__indigenous">${escapeHtml(formatGlottalDisplay(entry.indigenous))}</p>
+      ${zhLine}
+      <p class="history-item__vendor">攤主：${escapeHtml(entry.vendorReply)}</p>
+    </li>`;
+  }).join("");
+}
+
+function recordTurnHistory({ phase: turnPhase, item, inputKind, indigenous, translation, vendorReply, ok }) {
+  history.push({
+    phase: turnPhase,
+    itemName: item?.chineseText || "",
+    inputKind,
+    indigenous,
+    translation,
+    vendorReply,
+    ok: Boolean(ok),
+  });
+  renderHistory();
+}
+
 function dealRound() {
   catalog = pickRoundCatalog(dialectPool, { count: ROUND_SIZE });
   selectedItemId = null;
   unlocks = emptyUnlocks();
   cart = emptyCart();
+  history = [];
+  wrongCounts.clear();
   phase = "ask";
   pending = false;
   clearRecording();
@@ -221,6 +311,8 @@ function dealRound() {
   renderPhase();
   renderProducts();
   renderCart();
+  renderHistory();
+  renderStuckHint();
   updateBudget();
   updateSpeakPanel();
 }
@@ -231,7 +323,11 @@ function resetProgress() {
   dealRound();
 }
 
-function clearRecording() {
+function clearRecording({ keepStored = false } = {}) {
+  if (!keepStored) {
+    recordingStore.clearAll();
+    selfPlayback?.setSource(null);
+  }
   recorder?.clear();
   ui.time.textContent = "00:00";
   updateSubmit();
@@ -307,6 +403,7 @@ function backToSetup() {
   ui.report.hidden = true;
   ui.setup.hidden = false;
   stopAudio();
+  selfPlayback?.stop();
   clearRecording();
   ui.setup.scrollIntoView({ behavior: reduced() ? "auto" : "smooth" });
 }
@@ -370,6 +467,7 @@ ui.productGrid.addEventListener("click", (event) => {
   renderProducts();
   updateSpeakPanel();
   updateDetailButton();
+  renderStuckHint();
 });
 
 function updateSpeakPanel() {
@@ -429,16 +527,20 @@ function renderCart() {
 ui.toBuy.addEventListener("click", () => {
   phase = "buy";
   ui.vendorSay.textContent = "好的，請問要買哪一種？";
+  clearRecording();
   renderPhase();
   updateSpeakPanel();
   renderCart();
+  renderStuckHint();
 });
 
 ui.toAsk.addEventListener("click", () => {
   phase = "ask";
   ui.vendorSay.textContent = "您好，請問想看哪一種？";
+  clearRecording();
   renderPhase();
   updateSpeakPanel();
+  renderStuckHint();
 });
 
 ui.askDetail.addEventListener("click", () => {
@@ -474,6 +576,7 @@ function setAudioState(state, text) {
 ui.replay.addEventListener("click", () => {
   const item = selectedItem();
   if (!item?.audioUrl) return;
+  selfPlayback?.stop();
   ui.player.src = item.audioUrl;
   setAudioState("playing", "播放中…");
   const play = ui.player.play();
@@ -488,6 +591,7 @@ ui.player.addEventListener("error", () => setAudioState("failed", "音檔載入�
 ui.record.addEventListener("click", async () => {
   if (recorder.recording) { recorder.stop(); return; }
   ui.player.pause();
+  selfPlayback?.stop();
   if (ui.audioState.dataset.state === "playing") setAudioState("ended", "已停止播放");
   try {
     await recorder.start();
@@ -501,7 +605,28 @@ ui.record.addEventListener("click", async () => {
   }
 });
 
-ui.rerecord.addEventListener("click", () => { clearRecording(); ui.record.focus(); });
+ui.forceQuote.addEventListener("click", () => {
+  const item = selectedItem();
+  if (!item || phase !== "ask" || pending) return;
+  unlocks = unlockPrice(unlocks, item.id);
+  wrongCounts.set(wrongKey("ask", item), 0);
+  const quote = priceQuote(item, unlocks);
+  const reply = `${item.chineseText}嘛，算你實在價：${quote}`;
+  const next = catalog.find((row) => !unlocks.asked.has(row.id));
+  if (next) selectedItemId = next.id;
+  ui.vendorSay.textContent = `攤主：${reply}`;
+  recordTurnHistory({
+    phase: "ask",
+    item,
+    inputKind: "提示協助",
+    indigenous: "（請攤主直接報價）",
+    translation: "請直接報價",
+    vendorReply: reply,
+    ok: true,
+  });
+  finishSpoken(runEpoch, { keepSelf: false });
+});
+
 ui.answer.addEventListener("input", updateSubmit);
 ui.submit.addEventListener("click", () => { runFlow(); });
 ui.retry.addEventListener("click", () => { runFlow(); });
@@ -531,19 +656,23 @@ function runFlow() {
 async function submitTurn(epoch) {
   const item = selectedItem();
   const typed = inputMode?.mode() === "type" ? ui.answer.value.trim() : "";
-  const useVoice = inputMode?.mode() === "voice" && recorder?.blob;
+  const voiceBlob = inputMode?.mode() === "voice" ? (recordingStore.get("latest")?.blob ?? recorder?.blob) : null;
+  const useVoice = Boolean(voiceBlob);
   if (pending || !item || (!typed && !useVoice) || dropped(epoch)) return;
+  const turnPhase = phase;
+  const inputKind = typed ? "打字" : "語音辨識";
   pending = true;
   ui.submit.disabled = true;
   ui.retry.disabled = true;
   ui.record.disabled = true;
+  selfPlayback?.setBusy(true);
 
   let indigenous = typed;
   if (!indigenous) {
     let wav;
     setState("converting");
     try {
-      wav = await convertToAsrWav(recorder.blob);
+      wav = await convertToAsrWav(voiceBlob);
     } catch (error) {
       if (dropped(epoch)) return;
       setState("failed", "轉檔失敗，沒有送出");
@@ -570,10 +699,11 @@ async function submitTurn(epoch) {
   }
 
   if (dropped(epoch)) return;
-  if (phase !== "ask") {
-    let named = matchItemName({ answer: indigenous, translation: "", item, ethnicity: selectedDialect.ethnicity });
+  if (turnPhase !== "ask") {
+    const named = matchItemName({ answer: indigenous, translation: "", item, ethnicity: selectedDialect.ethnicity });
     if (named.ok) {
-      placeInCart(epoch, item);
+      wrongCounts.set(wrongKey(turnPhase, item), 0);
+      placeInCart(epoch, item, { inputKind, indigenous, translation: item.chineseText });
       return;
     }
   }
@@ -592,16 +722,27 @@ async function submitTurn(epoch) {
     return;
   }
 
-  if (phase !== "ask") {
+  if (turnPhase !== "ask") {
     const named = matchItemName({ answer: indigenous, translation, item, ethnicity: selectedDialect.ethnicity });
     if (dropped(epoch)) return;
     if (named.ok) {
-      placeInCart(epoch, item);
+      wrongCounts.set(wrongKey(turnPhase, item), 0);
+      placeInCart(epoch, item, { inputKind, indigenous, translation });
       return;
     }
   }
 
-  const judged = await judgeStallUtterance({ translation, itemChinese: item.chineseText });
+  const key = wrongKey(turnPhase, item);
+  const currentWrong = wrongCounts.get(key) || 0;
+  const judged = await judgeStallUtterance({
+    translation,
+    itemChinese: item.chineseText,
+    phase: turnPhase,
+    priceText: priceQuote(item, unlocks) || "",
+    budgetLeft: Math.max(0, BUDGET - cartTotal(catalog, cart)),
+    boughtCount: cartPieceCount(cart),
+    wrongCount: currentWrong,
+  });
   if (dropped(epoch)) return;
   if (judged.reason !== "ok") {
     const why = judged.error ? `（${judged.error}）` : "";
@@ -611,53 +752,88 @@ async function submitTurn(epoch) {
     return;
   }
 
-  if (judged.intent === "price" && phase === "ask") {
+  if (judged.intent === "price" && turnPhase === "ask") {
+    wrongCounts.set(key, 0);
     unlocks = unlockPrice(unlocks, item.id);
+    const quote = priceQuote(item, unlocks);
     const next = catalog.find((row) => !unlocks.asked.has(row.id));
     if (next) selectedItemId = next.id;
-    ui.vendorSay.textContent = `攤主：${item.chineseText}？${priceQuote(item, unlocks)}`;
-    finishSpoken(epoch);
+    const reply = judged.reply ? `${judged.reply}（${item.chineseText}：${quote}）` : `${item.chineseText}？${quote}`;
+    ui.vendorSay.textContent = `攤主：${reply}`;
+    recordTurnHistory({ phase: turnPhase, item, inputKind, indigenous, translation, vendorReply: reply, ok: true });
+    finishSpoken(epoch, { keepSelf: useVoice });
     return;
   }
   if (judged.intent === "price") {
-    ui.vendorSay.textContent = `攤主：${item.chineseText}？${priceQuote(item, unlocks)}`;
-    finishSpoken(epoch);
+    wrongCounts.set(key, 0);
+    const quote = priceQuote(item, unlocks);
+    const reply = judged.reply ? `${judged.reply}（${item.chineseText}：${quote}）` : `${item.chineseText}？${quote}`;
+    ui.vendorSay.textContent = `攤主：${reply}`;
+    recordTurnHistory({ phase: turnPhase, item, inputKind, indigenous, translation, vendorReply: reply, ok: true });
+    finishSpoken(epoch, { keepSelf: useVoice });
     return;
   }
   if (judged.intent === "bargain") {
+    wrongCounts.set(key, 0);
     const { outcome, fresh } = settleBargain(item);
     if (outcome === "extra" && fresh) cart = giveFreeItem(catalog, cart, item.id);
-    ui.vendorSay.textContent = outcome === "off"
-      ? "攤主：好吧，這項現在算八折。"
-      : outcome === "extra"
-        ? "攤主：好吧，多給你一個。"
-        : `攤主：${BARGAIN_REJECT}`;
-    finishSpoken(epoch);
+    let reply;
+    if (outcome === "off") {
+      reply = judged.reply && fresh
+        ? `${judged.reply} 這項現在算八折！`
+        : pickVendorFallbackReply({ kind: "bargain-off", item, seed: history.length });
+    } else if (outcome === "extra") {
+      reply = judged.reply && fresh
+        ? `${judged.reply} 多給你一個！`
+        : pickVendorFallbackReply({ kind: "bargain-extra", item, seed: history.length });
+    } else {
+      reply = judged.reply ? `${judged.reply} 不過${BARGAIN_REJECT}` : BARGAIN_REJECT;
+    }
+    ui.vendorSay.textContent = `攤主：${reply}`;
+    recordTurnHistory({ phase: turnPhase, item, inputKind, indigenous, translation, vendorReply: reply, ok: true });
+    finishSpoken(epoch, { keepSelf: useVoice });
     return;
   }
 
-  ui.vendorSay.textContent = "攤主：聽不懂，再說一次。";
-  finishSpoken(epoch);
+  wrongCounts.set(key, currentWrong + 1);
+  if (judged.reply) {
+    ui.vendorSay.textContent = `攤主：${judged.reply}`;
+  } else {
+    ui.vendorSay.textContent = "攤主：聽不懂，再說一次。";
+  }
+  recordTurnHistory({
+    phase: turnPhase,
+    item,
+    inputKind,
+    indigenous,
+    translation,
+    vendorReply: judged.reply || "聽不懂，再說一次。",
+    ok: false,
+  });
+  finishSpoken(epoch, { keepSelf: useVoice });
 }
 
-function placeInCart(epoch, item) {
+function placeInCart(epoch, item, { inputKind = "語音辨識", indigenous = item.indigenousText, translation = item.chineseText } = {}) {
   const qty = Math.max(1, Math.min(20, Number.parseInt(ui.qty.value, 10) || 1));
   cart = addToCart(catalog, cart, item.id, qty);
-  ui.vendorSay.textContent = `攤主：好，${item.chineseText} ${qty} ${item.unit}放進籃子了。還要別的嗎？`;
-  finishSpoken(epoch);
+  const reply = pickVendorFallbackReply({ kind: "cart", item, qty, unit: item.unit, seed: history.length });
+  ui.vendorSay.textContent = `攤主：${reply}`;
+  recordTurnHistory({ phase: "buy", item, inputKind, indigenous, translation, vendorReply: reply, ok: true });
+  finishSpoken(epoch, { keepSelf: inputKind !== "打字" });
 }
 
-function finishSpoken(epoch) {
+function finishSpoken(epoch, { keepSelf = false } = {}) {
   ui.result.hidden = true;
   ui.retry.hidden = true;
   ui.answer.value = "";
-  clearRecording();
+  clearRecording({ keepStored: keepSelf });
   renderProducts();
   renderPhase();
   renderCart();
+  renderStuckHint();
   updateBudget();
   updateSpeakPanel();
-  finishFlow(epoch);
+  finishFlow(epoch, { keepState: keepSelf });
 }
 
 function showSpeakResult(state, message) {
@@ -672,10 +848,21 @@ function finishFlow(epoch, { keepState = false } = {}) {
   ui.retry.disabled = false;
   const canRecord = supportsRecording() && selectedDialect && asrStateFor(selectedDialect.ethnicity).usable;
   ui.record.disabled = !canRecord || !selectedItem();
+  const hasSelf = Boolean(recordingStore.get("latest"));
+  ui.recordLabel.textContent = hasSelf ? "再錄一次" : "開始錄音";
+  selfPlayback?.setBusy(false);
   updateSubmit();
   renderPhase();
   if (!keepState) setState("idle");
+  else if (hasSelf && ui.state.dataset.state !== "failed") setState("recorded", "錄音完成");
 }
+
+window.addEventListener("pagehide", () => {
+  stopAudio();
+  selfPlayback?.stop();
+  recordingStore.clearAll();
+  recorder?.clear();
+});
 
 ui.checkout.addEventListener("click", () => {
   if (!cartPieceCount(cart) || pending) return;

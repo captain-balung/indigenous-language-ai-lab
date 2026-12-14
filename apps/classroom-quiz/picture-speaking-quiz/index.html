@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="description" content="看圖與文字拼寫，用族語念出完整句，每題只錄一次。">
+  <meta name="description" content="看圖與文字拼寫，用族語念出完整句。">
   <title>發音測驗｜族語e樂園 AI 實驗室</title>
   <link rel="stylesheet" href="/apps/basic-learning/body-parts-practice/styles.css">
   <link rel="stylesheet" href="/apps/basic-learning/body-parts-speaking/styles.css">
@@ -12,7 +12,7 @@
   <a class="skip" href="#practice">跳至測驗</a>
   <header>
     <a class="back" href="/">← 返回 AI 實驗室</a>
-    <div class="hero-copy"><p id="mission">課堂測驗 · MISSION 01</p><h1 id="page-title">發音測驗</h1><span id="page-lead">看圖與文字拼寫，用族語念出完整句，每題只錄一次。</span></div>
+    <div class="hero-copy"><p id="mission">課堂測驗 · MISSION 01</p><h1 id="page-title">發音測驗</h1><span id="page-lead">看圖與文字拼寫，用族語念出完整句。</span></div>
     <img src="/assets/hero/school-adventure-club.png" alt="四位學生和 AI 小夥伴一起練習族語">
   </header>
 
@@ -20,11 +20,11 @@
     <section class="setup panel" aria-labelledby="setup-title">
       <div class="step">STEP 1</div><h2 id="setup-title">選擇語別</h2>
       <aside class="task-brief" aria-label="怎麼玩">
-        <p class="task-brief__lead">看圖與文字拼寫，用族語念出完整句，每題只錄一次。</p>
+        <p class="task-brief__lead">看圖與文字拼寫，用族語念出完整句。</p>
         <ol>
           <li>選擇語言別與方言別。</li>
           <li>看圖與文字拼寫，用族語念出完整句。不播放教材音。</li>
-          <li>每題只錄一次，接著進入下一題。</li>
+          <li>錄完可重聽自己的錄音或再錄一次，最後看本堂分數。</li>
         </ol>
       </aside>
       <div class="select-grid">
@@ -53,10 +53,12 @@
             <span id="record-time" class="record-state__time">00:00</span>
             <span id="record-state-text">尚未錄音</span>
           </div>
+          <button id="listen-self" class="self-play-btn" type="button" hidden>聽自己的錄音</button>
         </div>
+        <audio id="self-player"></audio>
       </div>
       <div id="result" class="result" aria-live="polite" hidden></div>
-      <div class="quiz-actions"><button id="next" type="button" hidden>下一題 →</button></div>
+      <div class="quiz-actions"><button id="prev" type="button">← 上一題</button><button id="next" type="button">下一題 →</button></div>
     </section>
 
     <section id="report" class="panel" hidden aria-labelledby="report-title">

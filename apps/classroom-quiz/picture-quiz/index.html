@@ -25,7 +25,7 @@
         <ol>
           <li>選擇語言別與方言別。</li>
           <li>四張圖一起看，用自己的話描述。</li>
-          <li>每題只送出一次，做完看本堂分數。</li>
+          <li>錄完可重聽自己的錄音或再錄一次，做完看本堂分數。</li>
         </ol>
       </aside>
       <div class="select-grid">
@@ -61,7 +61,9 @@
               <span id="record-time" class="record-state__time">00:00</span>
               <span id="record-state-text">尚未錄音</span>
             </div>
+            <button id="listen-self" class="self-play-btn" type="button" hidden>聽自己的錄音</button>
           </div>
+          <audio id="self-player"></audio>
         </div>
         <div class="submit-row">
           <button id="submit" class="primary" disabled>送出描述</button>
@@ -69,8 +71,9 @@
       </div>
       <div id="result" class="result" aria-live="polite" hidden></div>
       <div class="quiz-actions">
+        <button id="prev" type="button">← 上一題</button>
         <button id="retry" type="button" hidden>重試判定</button>
-        <button id="next" type="button" hidden>下一題 →</button>
+        <button id="next" type="button">下一題 →</button>
       </div>
     </section>
 

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { SPECIAL_CHARS, insertSymbol, mountSymbolKeyboard } from "../symbol-keyboard.mjs";
+import { SPECIAL_CHARS, formatGlottalDisplay, insertSymbol, mountSymbolKeyboard } from "../symbol-keyboard.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
@@ -133,5 +133,8 @@ assert.ok(sharedCss.includes(".symbol-keyboard"), "共用樣式要有鍵盤容�
 assert.ok(/\.symbol-btn\{[^}]*min-height:2\.75rem/.test(sharedCss), "按鈕最小 44px 觸控尺寸");
 assert.ok(/\.symbol-btn:focus-visible\{/.test(sharedCss), "按鈕要有鍵盤焦點樣式");
 assert.ok(/prefers-reduced-motion: reduce\)\{[\s\S]*\.symbol-btn/.test(sharedCss), "動效要卡 reduced-motion");
+
+assert.equal(formatGlottalDisplay("maʼi’^"), "ma'i’^", "顯示喉塞音時把 U+02BC 正規化為標準撇號");
+assert.ok(/\.symbol-btn\{[^}]*font-family:"Times New Roman"/.test(sharedCss), "特殊符號按鈕必須強制使用 Times New Roman");
 
 console.log("PASS: symbol keyboard (reference char set, cursor insert, real click path, mount contracts)");

@@ -81,8 +81,9 @@
               <span id="record-time" class="record-state__time">00:00</span>
               <span id="record-state-text">尚未錄音</span>
             </div>
+            <button id="listen-self" class="self-play-btn" type="button" hidden>聽自己的錄音</button>
           </div>
-          <button id="rerecord" type="button" hidden>重新錄音</button>
+          <audio id="self-player"></audio>
         </div>
         <div class="submit-row">
           <button id="submit" class="primary" disabled>送出描述</button>
@@ -90,8 +91,9 @@
       </div>
       <div id="result" class="result" aria-live="polite" hidden></div>
       <div class="quiz-actions">
+        <button id="prev" type="button">← 上一題</button>
         <button id="retry" hidden>重試判定</button>
-        <button id="next" hidden>下一題 →</button>
+        <button id="next">下一題 →</button>
       </div>
     </section>
   </main>

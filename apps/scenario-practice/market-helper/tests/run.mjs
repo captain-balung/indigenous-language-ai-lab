@@ -5,8 +5,8 @@ import { fileURLToPath } from "node:url";
 import {
   BARGAIN_REJECT, BRIEF_PLACEHOLDER, BUDGET, FAIL, PRICE_ROLES, ROUND_SIZE,
   addToCart, buildBrief, cartPieceCount, cartQtyOf, cartTotal, catalogItem,
-  emptyCart, emptyUnlocks, formatItemList, giveFreeItem, judgeCheckout, judgeStallUtterance,
-  lineCost, matchItemName, pickRoundCatalog, priceLabel, priceQuote, removeFromCart,
+  emptyCart, emptyUnlocks, formatItemList, giveFreeItem, hintForAttempts, judgeCheckout, judgeStallUtterance,
+  lineCost, matchItemName, pickRoundCatalog, pickVendorFallbackReply, priceLabel, priceQuote, removeFromCart,
   rollBargain, setCartQty, settleBargain, shoppingList, unlockDetail, unlockPrice
 } from "../core.mjs";
 
@@ -136,11 +136,22 @@ assert.match(priceLabel({ ...catalog[0], bargain: "off" }, asked), /八折/);
 const judge = (intent) => judgeStallUtterance({
   translation: "這句話",
   itemChinese: "香蕉",
-  complete: async () => `{"intent":"${intent}","rationale":"測試"}`
+  complete: async () => `{"intent":"${intent}","reply":"這串很甜喔！","rationale":"測試"}`
 });
 assert.equal((await judge("price")).intent, "price");
+assert.equal((await judge("price")).reply, "這串很甜喔！");
 assert.equal((await judge("bargain")).intent, "bargain");
 assert.equal((await judge("other")).intent, "other");
+
+assert.equal(hintForAttempts({ phase: "ask", item: catalog[0], wrongCount: 1 }), null);
+assert.equal(hintForAttempts({ phase: "ask", item: catalog[0], wrongCount: 2 }).level, "clue");
+const stuckAsk = hintForAttempts({ phase: "ask", item: catalog[0], wrongCount: 5 });
+assert.equal(stuckAsk.level, "answer");
+assert.equal(stuckAsk.indigenousAnswer, catalog[0].indigenousText);
+assert.equal(stuckAsk.canForceUnlockQuote, true);
+const stuckBuy = hintForAttempts({ phase: "buy", item: catalog[0], wrongCount: 5 });
+assert.equal(stuckBuy.canForceUnlockQuote, false);
+assert.ok(pickVendorFallbackReply({ kind: "cart", item: catalog[0], qty: 2, unit: "個", seed: 1 }).includes(catalog[0].chineseText));
 const down = await judgeStallUtterance({
   translation: "多少錢",
   itemChinese: "香蕉",
@@ -164,6 +175,7 @@ const junk = await judgeStallUtterance({
 assert.equal(junk.reason, "failed");
 
 const page = read("apps/scenario-practice/market-helper/index.html");
+const styles = read("apps/scenario-practice/market-helper/styles.css");
 const appSource = read("apps/scenario-practice/market-helper/app.mjs");
 const appCode = stripComments(appSource);
 
@@ -171,6 +183,12 @@ assert.ok(page.includes("市場小幫手"));
 assert.ok(page.includes("情境應用 · MISSION 02"));
 assert.ok(page.includes('class="task-brief"') && page.includes("怎麼玩"));
 assert.ok(page.includes('id="input-mode-toggle"') && page.includes('id="input-type"') && page.includes('id="input-voice"'));
+assert.ok(page.includes('id="history-panel"') && page.includes('id="history-list"'), "要有過去對話與輸入紀錄面板");
+assert.ok(page.includes('id="stuck-hint"') && page.includes('id="stuck-hint-answer"') && page.includes('id="force-quote"'), "要有答錯提示與防卡死鈕");
+assert.ok(page.includes('id="listen-self"') && appCode.includes("再錄一次"), "要有聽自己錄音與再錄一次");
+assert.ok(/\.my-turn textarea[\s\S]*?Times New Roman/.test(styles), "輸入框必須指定 Times New Roman");
+assert.ok(/\.history-item__indigenous[\s\S]*?Times New Roman/.test(styles), "歷史輸入族語必須指定 Times New Roman");
+assert.ok(/\.stuck-hint__answer[\s\S]*?Times New Roman/.test(styles), "提示正答必須指定 Times New Roman");
 assert.ok(!page.includes("再買最多顆"));
 assert.ok(appCode.includes("wireInputMode"));
 assert.ok(/state === "recorded"[\s\S]*?runFlow\(\)/.test(appCode), "語音停錄後必須自動送出");
@@ -180,7 +198,9 @@ assert.ok(/mode\(\) === "voice"[\s\S]*?ui\.submit\.hidden = true/.test(appCode),
 assert.ok(appCode.includes("buildBrief"));
 assert.ok(appCode.includes("judgeCheckout"));
 assert.ok(appCode.includes("攤主：聽不懂，再說一次。"), "沒聽懂要由攤主回應");
-assert.ok(!appCode.includes("系統聽到"), "不要把辨識內容顯示出來");
+assert.ok(appCode.includes("formatGlottalDisplay"), "需套用喉塞音顯示正規化");
+assert.ok(appCode.includes("recordTurnHistory"), "需記錄過去輸入內容");
+assert.ok(appCode.includes("hintForAttempts"), "需依錯誤次數顯示提示與正答");
 assert.ok(appCode.includes("judgeStallUtterance"));
 assert.ok(appCode.includes("語意使用 vLLM AI 判別"));
 assert.ok(!page.includes("能便宜一點嗎"));

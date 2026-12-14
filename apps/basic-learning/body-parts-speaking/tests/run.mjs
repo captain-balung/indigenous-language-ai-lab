@@ -158,9 +158,11 @@ for (const forbidden of ["你念錯", "發音不正確", "發音錯誤", "念錯
 }
 assert.ok(app.includes("尚未被判錯"), "辨識失敗不得記為答錯");
 
-/* ---------- §7 隱私：錄音不得落地 ---------- */
+/* ---------- §7 隱私：錄音不得落地，且提供記憶體內自我試聽與再錄 ---------- */
 assert.ok(!/localStorage|sessionStorage|indexedDB|document\.cookie/.test(app), "錄音與答案不得寫入本機儲存");
-assert.ok(!app.includes("id=\"preview\"") && !app.includes("previewUrl"), "停錄自動送出後不得再有錄音預覽播放器");
+assert.ok(page.includes('id="listen-self"') && app.includes("mountSelfPlayback"), "錄音後必須提供聽自己錄音功能");
+assert.ok(app.includes("再錄一次"), "錄完按鈕文字需為再錄一次");
+assert.ok(page.includes('id="prev"') && page.includes('id="next"'), "必須提供上一題與下一題按鈕");
 const ignore = fs.readFileSync(path.join(root, ".gitignore"), "utf8");
 for (const ext of ["wav", "mp3", "ogg", "flac", "m4a", "webm"]) {
   assert.ok(ignore.includes(`*.${ext}`), `.gitignore 必須擋住 *.${ext}`);
@@ -222,8 +224,8 @@ const first = single(); const second = single();
 assert.equal(first, second, "重複點擊只能產生一個有效請求");
 release(); await Promise.all([first, second]);
 assert.equal(flights, 1);
-assert.ok(/function resetQuiz\(\)[\s\S]{0,320}clearRecording\(\)/.test(app), "切換語別必須清除舊錄音");
-assert.ok(/function resetQuiz\(\)[\s\S]{0,320}ui\.result\.hidden = true/.test(app), "切換語別必須清除舊判定結果");
+assert.ok(/function resetQuiz\(\)[\s\S]{0,600}clearRecording\(\)/.test(app), "切換語別必須清除舊錄音");
+assert.ok(/function resetQuiz\(\)[\s\S]{0,600}ui\.result\.hidden = true/.test(app), "切換語別必須清除舊判定結果");
 assert.ok(/function nextQuestion\(\)[\s\S]{0,600}clearRecording\(\)/.test(app), "下一題必須清除舊錄音");
 
 /* ---------- 抽題不重複 ---------- */

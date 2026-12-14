@@ -299,12 +299,14 @@ export function matchItemName({ answer, translation, item, ethnicity }) {
   return { ok: false, kind: "retry" };
 }
 
-const STALL_SYSTEM = `你是市場攤位的評分助手。學習者已經點選了一項貨，用族語問價或講價。
-依「中文譯文」判斷意圖。只回傳 JSON，不要 markdown：
-{"intent":"price"|"bargain"|"other"|"undetermined","rationale":"一句話"}
-price：正在問這項貨多少錢、怎麼賣、怎麼算。沒講出貨名但就是在問價錢也算。
-bargain：想少付、打折、便宜一點、算便宜。
-other：只講貨名、問別的貨、閒聊。
+const STALL_SYSTEM = `你是熱情的台灣傳統市場水果蔬菜攤老闆娘／攤主，同時負責判斷學習者說話的意圖。學習者已經點選了一項貨品，用族語問價、講價或對話。
+依「中文譯文」判斷意圖，並用親切、帶點人情味與幽默感的口語寫一句攤主回應（reply，限 15 到 40 字繁體中文，不要用 emoji，也不要自報與參考價矛盾的價格）。
+只回傳 JSON，不要 markdown：
+{"intent":"price"|"bargain"|"other"|"undetermined","reply":"一句生動親切的攤主口語回應","rationale":"一句話"}
+意圖分類：
+- price：正在問這項貨多少錢、怎麼賣、怎麼算（沒講出貨名但明顯在問價錢也算）。reply 請順口招呼並介紹這項貨很新鮮。
+- bargain：想少付、打折、便宜一點、算便宜。reply 請親切接話（例如撒嬌或開玩笑說本錢很厚）。
+- other：只講貨名、問別的貨、打招呼或閒聊。reply 請笑著回應對方說的話，並溫柔提醒他可以問價錢或買哪一樣。
 無法判斷時 intent 用 undetermined。`;
 
 function parseJudgeBody(text) {
@@ -316,30 +318,119 @@ function parseJudgeBody(text) {
 }
 
 /**
- * 譯文是在問價、殺價，還是都不是。連不上或沒有譯文時不當成聽不懂。
- * @returns {Promise<{ intent: "price"|"bargain"|"other"|"undetermined", reason: string, error?: string }>}
+ * 譯文是在問價、殺價，還是都不是；並順帶生成親切有趣的攤主口語回覆。
+ * 連不上或沒有譯文時不當成聽不懂。
+ * @returns {Promise<{ intent: "price"|"bargain"|"other"|"undetermined", reply?: string, reason: string, error?: string }>}
  */
-export async function judgeStallUtterance({ translation, itemChinese, complete: run = defaultComplete } = {}) {
+export async function judgeStallUtterance({
+  translation,
+  itemChinese,
+  phase = "ask",
+  priceText = "",
+  budgetLeft = BUDGET,
+  boughtCount = 0,
+  wrongCount = 0,
+  complete: run = defaultComplete,
+} = {}) {
   const heard = typeof translation === "string" ? translation.trim() : "";
   const item = typeof itemChinese === "string" ? itemChinese.trim() : "";
   if (!heard || !item) return { intent: "undetermined", reason: "empty" };
   try {
+    const contextLines = [
+      `目前階段：${phase === "ask" ? "問價階段" : "購買階段"}`,
+      `點選貨品：${item}`,
+      priceText ? `這項貨的售價：${priceText}` : null,
+      `學習者剩餘預算：${budgetLeft} 元；籃子裡已有 ${boughtCount} 件`,
+      wrongCount >= 2 ? `學習者這項已試過 ${wrongCount} 次，語氣請多給一點鼓勵` : null,
+      `中文譯文：${heard}`,
+    ].filter(Boolean).join("\n");
     const body = parseJudgeBody(await run({
       system: STALL_SYSTEM,
-      user: `貨品：${item}\n中文譯文：${heard}`
+      user: contextLines,
     }));
     const intent = body?.intent;
+    const reply = typeof body?.reply === "string" ? body.reply.trim() : "";
     if (intent === "price" || intent === "bargain" || intent === "other") {
-      return { intent, reason: "ok" };
+      return { intent, ...(reply ? { reply } : {}), reason: "ok" };
     }
     return { intent: "undetermined", reason: "undetermined" };
   } catch (error) {
     return {
       intent: "undetermined",
       reason: "failed",
-      error: error instanceof Error ? error.message : String(error)
+      error: error instanceof Error ? error.message : String(error),
     };
   }
+}
+
+/**
+ * 依同一貨品連續答錯次數產生分級提示，防止玩家卡關：
+ * - 錯 2–4 次：給方向／字首線索
+ * - 錯 5 次以上：直接顯示貨品族語正答；問價階段另允許點擊「請攤主直接報價」
+ */
+export function hintForAttempts({ phase, item, wrongCount = 0 } = {}) {
+  if (!item || wrongCount < 2) return null;
+  const word = String(item.indigenousText ?? "").trim();
+  if (wrongCount >= 5) {
+    return {
+      level: "answer",
+      wrongCount,
+      indigenousAnswer: word,
+      chineseText: item.chineseText,
+      canForceUnlockQuote: phase === "ask",
+      message: phase === "ask"
+        ? `已經試了 ${wrongCount} 次！這項「${item.chineseText}」的族語名稱如下；可試著用族語問「多少錢」，或直接請攤主報價：`
+        : `已經試了 ${wrongCount} 次！這項「${item.chineseText}」的族語正答在下方，可對著唸或照打一次：`,
+    };
+  }
+  const tokens = word.split(/\s+/).filter(Boolean);
+  const firstToken = tokens[0] || "";
+  const cluePrefix = firstToken ? `${firstToken.slice(0, 1)}…` : "";
+  return {
+    level: "clue",
+    wrongCount,
+    canForceUnlockQuote: false,
+    message: phase === "ask"
+      ? `提示：試著用族語問「${item.chineseText}多少錢？」或「怎麼賣？」（第 5 次未過會給更多幫助）。`
+      : `提示：說出「${item.chineseText}」的族語（${tokens.length} 個詞${cluePrefix ? `，開頭「${cluePrefix}」` : ""}），也可以先點「聽教材發音」。`,
+  };
+}
+
+const VENDOR_CART_LINES = [
+  (item, qty, unit) => `好眼光！${item.chineseText} ${qty} ${unit}幫你裝進籃子囉，今天這批特別甜！`,
+  (item, qty, unit) => `沒問題，${item.chineseText} ${qty} ${unit}收好啦！還要再看看別的菜嗎？`,
+  (item, qty, unit) => `幫你挑了最漂亮的 ${item.chineseText} ${qty} ${unit}放進籃子，媽媽一定喜歡！`,
+];
+
+const VENDOR_BARGAIN_EXTRA_LINES = [
+  (item) => `看你這麼會說族語，${item.chineseText}多送你一個，開心吧！`,
+  (item) => `好啦好啦，${item.chineseText}多添一個給你帶回去！`,
+];
+
+const VENDOR_BARGAIN_OFF_LINES = [
+  (item) => `算你內行！${item.chineseText}這次特別給你打八折！`,
+  (item) => `這麼有誠意用族語講價，${item.chineseText}直接算你八折！`,
+];
+
+/** 無法或無需即時呼叫 AI 時的多樣化攤主備援台詞。 */
+export function pickVendorFallbackReply({ kind, item, qty = 1, unit = "個", seed = 0 } = {}) {
+  const index = Math.abs(Math.floor(seed)) || 0;
+  if (kind === "cart" && item) {
+    const fn = VENDOR_CART_LINES[index % VENDOR_CART_LINES.length];
+    return fn(item, qty, unit);
+  }
+  if (kind === "bargain-off" && item) {
+    const fn = VENDOR_BARGAIN_OFF_LINES[index % VENDOR_BARGAIN_OFF_LINES.length];
+    return fn(item);
+  }
+  if (kind === "bargain-extra" && item) {
+    const fn = VENDOR_BARGAIN_EXTRA_LINES[index % VENDOR_BARGAIN_EXTRA_LINES.length];
+    return fn(item);
+  }
+  if (kind === "bargain-refuse") {
+    return BARGAIN_REJECT;
+  }
+  return "聽不懂，再說一次。";
 }
 
 /** 約一半拒絕，四分之一八折，四分之一多給一個。 */

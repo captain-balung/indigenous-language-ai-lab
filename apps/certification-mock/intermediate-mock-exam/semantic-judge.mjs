@@ -7,6 +7,7 @@
 
 import { createResilientSemanticJudge } from "../../shared/resilient-semantic-judge.mjs";
 import { DEFAULT_LLM_MODEL } from "../../shared/llm-complete.mjs";
+import { buildPictureTalkLlmPrompt, matchPictureTalkReference } from "../../shared/picture-talk-references.mjs";
 import {
   judgeShortAnswerTranslation,
   scorePictureTalkTranslation,
@@ -65,8 +66,8 @@ export function createHeuristicSemanticJudge() {
     async judgeShortAnswer({ questionChinese, translation }) {
       return judgeShortAnswerTranslation(questionChinese, translation);
     },
-    async scorePictureTalk({ translation, referenceChinese }) {
-      return scorePictureTalkTranslation(translation, referenceChinese);
+    async scorePictureTalk({ translation, referenceChinese, imageUrls }) {
+      return scorePictureTalkTranslation(translation, referenceChinese, { imageUrls });
     },
   };
 }
@@ -75,11 +76,6 @@ const SHORT_ANSWER_LLM_SYSTEM = `你是族語中級認證「問答題」的練�
 根據「中文問句」與學習者回答的「中文譯文」，判斷回答是否合理，並給 0 到 ${SHORT_ANSWER_MAX_POINTS} 的整數分（合理通常給滿分，不太合理給 0，可斟酌部分分）。
 只回傳 JSON，不要 markdown：{"verdict":"reasonable"|"unreasonable"|"undetermined","points":0到${SHORT_ANSWER_MAX_POINTS}的整數或null,"rationale":"一句話"}
 無法判斷時用 undetermined 且 points 為 null。這不是正式測驗評分。`;
-
-const PICTURE_TALK_LLM_SYSTEM = `你是族語中級認證「看圖表達」的練習評分助手。
-根據中文提示、教材中文參考答案、學習者回答的中文譯文，給 0 到 ${PICTURE_TALK_MAX_POINTS} 的整數分。
-只回傳 JSON，不要 markdown：{"points":0到${PICTURE_TALK_MAX_POINTS}的整數,"rationale":"一句話"}
-無法判斷時回 {"points":null,"rationale":"..."}。這不是正式測驗評分。`;
 
 function parseJsonObject(text) {
   const raw = String(text ?? "").trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
@@ -149,19 +145,36 @@ export function createLlmSemanticJudge({ complete, model = "custom" } = {}) {
     },
 
     async scorePictureTalk(input) {
-      const { tip, referenceChinese, translation, transcript, referenceIndigenous } = input ?? {};
+      const { tip, referenceChinese, translation, transcript, referenceIndigenous, imageUrls } = input ?? {};
       if (typeof translation !== "string" || !translation.trim()) {
         return { points: null, maxPoints: PICTURE_TALK_MAX_POINTS, ratio: null, status: "undetermined" };
       }
+      const refMatch = matchPictureTalkReference({
+        translation,
+        imageUrls,
+        maxPoints: PICTURE_TALK_MAX_POINTS,
+      });
+      if (refMatch.matched) {
+        return {
+          points: refMatch.points,
+          maxPoints: refMatch.maxPoints,
+          ratio: refMatch.ratio,
+          status: "scored",
+          rationale: refMatch.rationale,
+        };
+      }
       try {
-        const user = [
-          `中文提示：${tip ?? ""}`,
-          `教材參考答案（中文）：${referenceChinese ?? ""}`,
-          referenceIndigenous ? `教材參考答案（族語）：${referenceIndigenous}` : null,
-          `ASR 原文：${transcript ?? ""}`,
-          `中文譯文：${translation}`,
-        ].filter(Boolean).join("\n");
-        const body = parseJsonObject(await complete({ system: PICTURE_TALK_LLM_SYSTEM, user }));
+        const prompt = buildPictureTalkLlmPrompt({
+          examLabel: "中級認證「看圖表達」",
+          maxPoints: PICTURE_TALK_MAX_POINTS,
+          tip,
+          referenceChinese,
+          referenceIndigenous,
+          transcript,
+          translation,
+          imageUrls,
+        });
+        const body = parseJsonObject(await complete(prompt));
         if (body.points == null) {
           return {
             points: null,
