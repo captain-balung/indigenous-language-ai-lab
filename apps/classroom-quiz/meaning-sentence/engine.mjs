@@ -164,7 +164,7 @@ async function verifyServices() {
 ui.ethnicity.addEventListener("change", () => {
   resetQuiz();
   const choices = DIALECTS.filter((item) => item.ethnicity === ui.ethnicity.value);
-  ui.dialect.innerHTML = `<option value="">請選擇方言別</option>${choices.map((item) => `<option value="${item.id}">${item.name}</option>`).join("")}`;
+  ui.dialect.innerHTML = `<option value="">請選擇語言別</option>${choices.map((item) => `<option value="${item.id}">${item.name}</option>`).join("")}`;
   ui.dialect.disabled = !choices.length;
   showStatus();
   updateStart();
@@ -218,7 +218,7 @@ function beginRound() {
   results = [];
   states = [];
   if (!round.length) {
-    ui.api.textContent = "這個方言別目前沒有可出的題。";
+    ui.api.textContent = "這個語言別目前沒有可出的題。";
     updateStart();
     return;
   }
@@ -489,7 +489,7 @@ function renderResultCard(result, reveal) {
     semantic: ["通過", "意思與教材相近。"],
     word: ["通過", "關鍵單字正確，教材完整句如下。"],
     retry: ["未過", "這次和教材不相同。"],
-    unavailable: ["不計分", "這題沒有完成判定，不算答錯。"]
+    unavailable: ["不計分", "這題沒有完成判定，請稍後再試。"]
   };
   let [headline, detail] = headlines[result.type] || headlines.unavailable;
   if (result.mode === "reply" && result.type === "semantic") [headline, detail] = ["通過", "有答到問句。"];

@@ -627,7 +627,7 @@ for (const forbidden of ["你念錯", "發音錯誤", "發音不正確", "念錯
 assert.ok(appSource.includes("這不代表你念錯"), "不相符時必須說明這不代表念錯");
 assert.ok(appSource.includes("辨識："), "必須顯示辨識內容");
 assert.ok(!appSource.includes("系統聽到"), "結果頁不得出現「系統聽到」");
-assert.ok(appSource.includes("尚未被判錯"), "辨識失敗時必須說明尚未被判錯");
+assert.ok(!appSource.includes("尚未被判錯"), "介面不顯示「尚未被判錯」");
 
 // 結果頁契約：保存玩家錄音、分類命名播放鈕、顯示題目圖。
 assert.ok(appCode.includes("response.answerUrl = URL.createObjectURL(recordedBlob)"), "確定作答時必須保存玩家自己的錄音");

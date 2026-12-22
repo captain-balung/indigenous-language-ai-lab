@@ -78,8 +78,8 @@ ui.ethnicity.addEventListener("change", () => {
   const list = DIALECTS.filter((dialect) => dialect.ethnicity === ui.ethnicity.value);
   ui.dialect.disabled = list.length === 0;
   ui.dialect.innerHTML = list.length
-    ? '<option value="">請選擇方言別</option>' + list.map((d) => `<option value="${d.id}">${escapeHtml(d.name)}</option>`).join("")
-    : '<option value="">請先選擇語言別</option>';
+    ? '<option value="">請選擇語言別</option>' + list.map((d) => `<option value="${d.id}">${escapeHtml(d.name)}</option>`).join("")
+    : '<option value="">請先選擇族別</option>';
   ui.start.disabled = true;
   renderModelNote();
 });
@@ -163,7 +163,7 @@ const startExam = createSingleFlight(async () => {
     ui.paperLabel.textContent = `${selectedDialect.name}　練習編號 ${paper.paperId}`;
     renderQuestion();
   } catch (error) {
-    ui.apiStatus.textContent = `無法載入這個方言別的教材（${error.message}）。請稍後再試，或換一個方言別。`;
+    ui.apiStatus.textContent = `無法載入這個語言別的教材（${error.message}）。請稍後再試，或換一個語言別。`;
     ui.apiStatus.dataset.state = "fallback";
   } finally {
     ui.start.textContent = "產生題目並開始練習";

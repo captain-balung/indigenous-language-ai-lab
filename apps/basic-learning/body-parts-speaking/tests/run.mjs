@@ -156,7 +156,7 @@ assert.ok(app.includes("不代表你念錯"));
 for (const forbidden of ["你念錯", "發音不正確", "發音錯誤", "念錯了"]) {
   assert.ok(!new RegExp(forbidden).test(app.replace(/不代表你念錯/g, "")), `措辭不得出現「${forbidden}」`);
 }
-assert.ok(app.includes("尚未被判錯"), "辨識失敗不得記為答錯");
+assert.ok(!app.includes("尚未被判錯"), "介面不顯示「尚未被判錯」");
 
 /* ---------- §7 隱私：錄音不得落地，且提供記憶體內自我試聽與再錄 ---------- */
 assert.ok(!/localStorage|sessionStorage|indexedDB|document\.cookie/.test(app), "錄音與答案不得寫入本機儲存");

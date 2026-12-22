@@ -656,8 +656,8 @@
       "intro": "今天家裡要辦婚禮，很多親戚都來了。看到大家忙得不可開交，主角決定要幫大家一起準備。",
       "characters": [
         {
-          "id": "classmate",
-          "name": "同學",
+          "id": "protagonist",
+          "name": "主角",
           "imageUrl": "https://web.klokah.tw/interact/hordequest/img/find/girl.png"
         },
         {
@@ -670,8 +670,8 @@
         {
           "id": "2-hordequest-find-1",
           "order": 1,
-          "speaker": "classmate",
-          "speakerName": "同學",
+          "speaker": "protagonist",
+          "speakerName": "主角",
           "indigenousText": "Ina ’aloman ko maninaay tayni i loma’ anini romiad yo!",
           "chineseText": "媽媽今天家裡來了好多親戚哦！",
           "audioUrl": "https://web.klokah.tw/text/sound/71667/998350.mp3",
@@ -692,8 +692,8 @@
         {
           "id": "2-hordequest-find-3",
           "order": 3,
-          "speaker": "classmate",
-          "speakerName": "同學",
+          "speaker": "protagonist",
+          "speakerName": "主角",
           "indigenousText": "Malipahak ko faloco’! halafin to caay ka’araw i cangraan!",
           "chineseText": "好開心喔！很久沒有看到他們了！",
           "audioUrl": "https://web.klokah.tw/text/sound/71667/998352.mp3",
@@ -714,8 +714,8 @@
         {
           "id": "2-hordequest-find-5",
           "order": 5,
-          "speaker": "classmate",
-          "speakerName": "同學",
+          "speaker": "protagonist",
+          "speakerName": "主角",
           "indigenousText": "Ha:i, cakaeca mipadang kako!",
           "chineseText": "好的，我一定會！",
           "audioUrl": "https://web.klokah.tw/text/sound/71667/998354.mp3",
@@ -736,8 +736,8 @@
         {
           "id": "2-hordequest-find-7",
           "order": 7,
-          "speaker": "classmate",
-          "speakerName": "同學",
+          "speaker": "protagonist",
+          "speakerName": "主角",
           "indigenousText": "Tayni kako mipadang!",
           "chineseText": "我來幫忙！",
           "audioUrl": "https://web.klokah.tw/text/sound/71667/998356.mp3",
@@ -1123,7 +1123,7 @@
         {
           "id": "2-hordequest-find-quest-3",
           "order": 3,
-          "quest": "爸爸在點聘禮的數量，發現檳榔數量不對。",
+          "quest": "爸爸在點聘禮的數量，沒有看到檳榔，被放去哪裡了呢?",
           "tips": "趕快問問看其他人「你有看到檳榔嗎？」，找出檳榔，把它們放在一起吧！",
           "goal": {
             "kind": "take",
@@ -1526,12 +1526,12 @@
         {
           "id": "protagonist",
           "name": "主角",
-          "imageUrl": "https://web.klokah.tw/interact/hordequest/img/outside/boy-1.png"
+          "imageUrl": "https://web.klokah.tw/interact/hordequest/img/outside/boy-2.png"
         },
         {
           "id": "sibling",
           "name": "哥哥",
-          "imageUrl": "https://web.klokah.tw/interact/hordequest/img/outside/boy-2.png"
+          "imageUrl": "https://web.klokah.tw/interact/hordequest/img/outside/boy-1.png"
         },
         {
           "id": "mother",
@@ -1548,7 +1548,7 @@
           "indigenousText": "Kacaw pilipayan no dafak, o tatalacowa kiso saw?",
           "chineseText": "Kacaw，明天是星期天，你打算去哪裡？",
           "audioUrl": "https://web.klokah.tw/text/sound/65589/917852.mp3",
-          "imageUrl": "https://web.klokah.tw/interact/hordequest/img/outside/boy-1.png",
+          "imageUrl": "https://web.klokah.tw/interact/hordequest/img/outside/boy-2.png",
           "backgroundUrl": "https://web.klokah.tw/interact/hordequest/img/outside/1-1.png"
         },
         {
@@ -1559,7 +1559,7 @@
           "indigenousText": "O tatayra kako aci Osay i talawadaw mi ’id’id to titi, kiso i?",
           "chineseText": "我明天要和Osay去溪邊烤肉，你呢？",
           "audioUrl": "https://web.klokah.tw/text/sound/65589/917853.mp3",
-          "imageUrl": "https://web.klokah.tw/interact/hordequest/img/outside/boy-2.png",
+          "imageUrl": "https://web.klokah.tw/interact/hordequest/img/outside/boy-1.png",
           "backgroundUrl": "https://web.klokah.tw/interact/hordequest/img/outside/1-2.png"
         },
         {
@@ -1570,7 +1570,7 @@
           "indigenousText": "Kafangcalan a misalama tengilen! a:ri manga’ay kako tayra mihakelong?",
           "chineseText": "聽起來很好玩！我也可以一起去嗎？",
           "audioUrl": "https://web.klokah.tw/text/sound/65589/917854.mp3",
-          "imageUrl": "https://web.klokah.tw/interact/hordequest/img/outside/boy-1.png",
+          "imageUrl": "https://web.klokah.tw/interact/hordequest/img/outside/boy-2.png",
           "backgroundUrl": "https://web.klokah.tw/interact/hordequest/img/outside/1-1.png"
         },
         {
@@ -1581,7 +1581,7 @@
           "indigenousText": "liclicen ho ci ina iso!",
           "chineseText": "你先問媽媽！",
           "audioUrl": "https://web.klokah.tw/text/sound/65589/917855.mp3",
-          "imageUrl": "https://web.klokah.tw/interact/hordequest/img/outside/boy-2.png",
+          "imageUrl": "https://web.klokah.tw/interact/hordequest/img/outside/boy-1.png",
           "backgroundUrl": "https://web.klokah.tw/interact/hordequest/img/outside/1-2.png"
         },
         {
@@ -1592,7 +1592,7 @@
           "indigenousText": "Ina, manga’ay kako mihakelong ci kakaan tayra i talawadaw?",
           "chineseText": "媽媽，我可以跟哥哥一起去溪邊嗎？",
           "audioUrl": "https://web.klokah.tw/text/sound/65589/917856.mp3",
-          "imageUrl": "https://web.klokah.tw/interact/hordequest/img/outside/boy-1.png",
+          "imageUrl": "https://web.klokah.tw/interact/hordequest/img/outside/boy-2.png",
           "backgroundUrl": "https://web.klokah.tw/interact/hordequest/img/outside/1-1.png"
         },
         {
@@ -1614,7 +1614,7 @@
           "indigenousText": "Aka ka sida’it, cakaeca minaon to kami!",
           "chineseText": "沒問題，我們一定會的！",
           "audioUrl": "https://web.klokah.tw/text/sound/65589/917858.mp3",
-          "imageUrl": "https://web.klokah.tw/interact/hordequest/img/outside/boy-1.png",
+          "imageUrl": "https://web.klokah.tw/interact/hordequest/img/outside/boy-2.png",
           "backgroundUrl": "https://web.klokah.tw/interact/hordequest/img/outside/1-1.png"
         }
       ],

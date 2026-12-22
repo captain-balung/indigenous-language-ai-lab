@@ -41,7 +41,7 @@ async function verifyApiLanguages() {
 ui.ethnicity.addEventListener("change", () => {
   resetQuiz();
   const choices = DIALECTS.filter((d) => d.ethnicity === ui.ethnicity.value);
-  ui.dialect.innerHTML = `<option value="">請選擇方言別</option>${choices.map((d) => `<option value="${d.id}">${d.name}</option>`).join("")}`;
+  ui.dialect.innerHTML = `<option value="">請選擇語言別</option>${choices.map((d) => `<option value="${d.id}">${d.name}</option>`).join("")}`;
   ui.dialect.disabled = !choices.length; updateStart();
 });
 ui.dialect.addEventListener("change", () => {
@@ -127,7 +127,7 @@ const runJudgement = createSingleFlight(({ answer, question, code, ethnicity }) 
 );
 
 async function translateToZh(text, srcLang) {
-  if (!apiCodes.has(srcLang)) throw new Error("此方言目前沒有翻譯代碼");
+  if (!apiCodes.has(srcLang)) throw new Error("此語言別目前沒有翻譯代碼");
   const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), 12000);
   try {
     const response = await fetch(API, {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"translate_to_zh",text,src_lang:srcLang}),signal:controller.signal});
@@ -142,7 +142,7 @@ async function translateToZh(text, srcLang) {
 
 function renderResult(result, answer) {
   ui.result.hidden = false; ui.result.dataset.state = result.type;
-  const messages = {exact:["完全正確！","教材答案完全符合，不需要呼叫翻譯服務。"],semantic:["意思正確，通過！","你的回答意思接近；可參考教材標準句型。"],retry:["再試一次","譯文與本題不相符。"],unavailable:["目前無法使用翻譯服務判定","你的答案尚未被判錯，輸入已保留。"]};
+  const messages = {exact:["完全正確！","教材答案完全符合，不需要呼叫翻譯服務。"],semantic:["意思正確，通過！","你的回答意思接近；可參考教材標準句型。"],retry:["再試一次","譯文與本題不相符。"],unavailable:["目前無法使用翻譯服務判定","輸入已保留，請稍後再試。"]};
   const [title, detail] = messages[result.type];
   ui.result.innerHTML = `<strong>${title}</strong><p>${detail}</p>${result.translation ? `<dl><dt>你的族語回答</dt><dd>${escapeHtml(answer)}</dd><dt>API 中文譯文</dt><dd>${escapeHtml(result.translation)}</dd>${result.type === "semantic" ? `<dt>教材族語</dt><dd>${escapeHtml(question.indigenousText)}</dd><dt>教材中文</dt><dd>${escapeHtml(question.chineseText)}</dd>` : ""}</dl>` : ""}`;
   const passed = result.type === "exact" || result.type === "semantic";

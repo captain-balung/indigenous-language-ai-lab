@@ -10,10 +10,11 @@
  * 插入後 re-dispatch `input` 事件，讓各頁既有的送出鈕／驗證監聽即時更新。
  */
 
-/** 參考「族語E樂園」全站檢索的符號集；撇號插半形。 */
-export const SPECIAL_CHARS = ["'", "^", "é", "ṟ", "ɨ", "ʉ"];
+/** 參考「族語E樂園」全站檢索的符號集；喉塞音以彎曲撇號 ’（U+2019）呈現並輸入。 */
+export const SPECIAL_CHARS = ["’", "^", "é", "ṟ", "ɨ", "ʉ"];
 
 const NAME_BY_CHAR = {
+  "’": "喉塞音撇號 ’",
   "'": "撇號",
   "^": "上標尖號 ^",
   "é": "é",
@@ -22,9 +23,9 @@ const NAME_BY_CHAR = {
   "ʉ": "ʉ"
 };
 
-/** 純函式：顯示族語文字時把容易缺字或變成無襯線的 U+02BC (ʼ) 轉為標準撇號，搭配 Times New Roman 顯示喉塞音。 */
+/** 純函式：顯示族語文字時把 U+02BC (ʼ) 與直立半形撇號 ' 轉為彎曲撇號 ’（U+2019），搭配 Times New Roman 顯示標準喉塞音。 */
 export function formatGlottalDisplay(value) {
-  return String(value ?? "").replace(/\u02BC/g, "'");
+  return String(value ?? "").replace(/[\u02BC']/g, "’");
 }
 
 /** 純函式：把 symbol 插進 value 的 start–end 範圍（等同先刪選取再插入），回傳新值與游標位置。 */

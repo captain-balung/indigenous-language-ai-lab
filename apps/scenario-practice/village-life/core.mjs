@@ -129,7 +129,7 @@ export function judgedCount(exchanges) {
 // 課堂測驗用的 verdictFromTranslation 要求中文逐字相同，語音辨識輸出卻很少帶標點，
 // 教材中文也常帶句末語助詞（「還沒耶！」）。情境對話裡照抄教材應該算說對，
 // 所以這裡自己比對：族語去掉標點、中文再去掉句末語助詞後相同就算對上。
-const PUNCTUATION = /[\s，。！？、,.!?'"「」『』（）()~…・:：;；\-—]/g;
+const PUNCTUATION = /[\s，。！？、,.!?'"‘’\u02BC「」『』（）()~…・:：;；\-—]/g;
 const TAIL_PARTICLE = /[耶呀喔哦呢啦嘛啊]/;
 
 export function indigenousKey(value, ethnicity) {
@@ -183,7 +183,7 @@ export function resultDetail(type) {
   if (type === "semantic") return "說法跟教材不同，但意思對得上。";
   if (type === "retry") return "這次的意思跟教材不同，可以再聽一次對方怎麼說。";
   if (type === "reference") return "這句要說的是你自己的名字或來處，跟教材本來就不同，不用判對錯。";
-  return "沒有送出任何判定，這輪不算答錯。";
+  return "沒有送出任何判定，請再試一次。";
 }
 
 export function tally(results) {
@@ -421,7 +421,7 @@ export function questResultDetail(verdict) {
   if (verdict === "exact") return "你說的跟教材這句一模一樣。";
   if (verdict === "semantic") return "說法跟教材不同，但意思對得上。";
   if (verdict === "wrongTarget") return "這句要對另一個人說，換個人再問一次。";
-  if (verdict === "unavailable") return "沒有送出任何判定，這次不算答錯。";
+  if (verdict === "unavailable") return "沒有送出任何判定，請再試一次。";
   return "這次的意思跟教材不同，再說一次試試看。";
 }
 
@@ -452,6 +452,66 @@ export function targetLabel(targetId, quest) {
   if (index < 0 || sorted.length < 2) return "那邊";
   const names = sorted.length === 2 ? ["左邊", "右邊"] : ["左邊", "中間", "右邊"];
   return names[index] ?? "那邊";
+}
+
+// 家裡辦婚禮特定關卡的角色稱呼（取代「左邊／中間／右邊的人」）。
+export const QUEST_TARGET_NAMES = {
+  find: {
+    1: { "target-1": "媽媽", "target-2": "哥哥", "target-3": "爸爸" },
+    3: { "target-1": "弟弟", "target-2": "主角", "target-3": "媽媽" },
+  }
+};
+
+export function questTargetDisplayName(targetId, quest) {
+  const custom = QUEST_TARGET_NAMES[quest?.themeKey]?.[quest?.order]?.[targetId];
+  if (custom) return custom;
+  return quest?.themeKey === "lesson"
+    ? `${targetLabel(targetId, quest)}的同學`
+    : `${targetLabel(targetId, quest)}的人`;
+}
+
+// 婚禮第 3 關（檳榔）任務文字調整。
+export function questPromptText(quest) {
+  if (quest?.themeKey === "find" && quest?.order === 3) {
+    return "爸爸在點聘禮的數量，沒有看到檳榔，被放去哪裡了呢?";
+  }
+  return String(quest?.quest ?? "");
+}
+
+// 判斷 NPC 回答是否為無線索回應（例如「我也不知道」「我不記得」「我這邊沒有」）。
+export function isNoClueReply(chineseText) {
+  return /也不知道|不記得|這邊沒有|我也沒有|不知道/.test(String(chineseText ?? ""));
+}
+
+// 目標面板（選項／購物籃／點門）是否已可操作：
+// 一般關卡問到至少一人即可；有 lock 的關卡（如月桃葉）須先問到解鎖對象，避免剛問到「我也不知道」就跳出購物籃。
+export function questGoalUnlocked(quest, state) {
+  const learned = state?.learned ?? [];
+  if (!learned.length) return false;
+  if (quest?.goal?.lock && quest?.goal?.unlock?.targetId) {
+    return learned.includes(quest.goal.unlock.targetId);
+  }
+  return true;
+}
+
+// 先問線索、再選物／放籃子／點門的關卡，對人物提問時不播放「答對音效」（對齊官方 quest-find／quest-outside）。
+export function questShouldPlayAskSound(quest) {
+  return quest?.goal?.kind === "askRightPerson";
+}
+
+// take 購物籃按確定後的判定與提示訊息。
+export function evaluateBasket(quest, taken) {
+  const ok = judgeBasket(quest, taken);
+  if (ok) return { ok: true, message: "答對了！" };
+  const expectedCount = (quest?.goal?.answers ?? []).length;
+  const currentCount = (taken ?? []).length;
+  if (expectedCount > 0 && currentCount < expectedCount) {
+    if (quest?.themeKey === "find" && quest?.order === 3) {
+      return { ok: false, message: "檳榔數量不對，還有沒找到的檳榔？問問其他人在哪裡呢？" };
+    }
+    return { ok: false, message: `數量不對（目前已放 ${currentCount} 個，還差 ${expectedCount - currentCount} 個），問問其他人找找看！` };
+  }
+  return { ok: false, message: "放進籃子的物品不對，點籃子裡的物品可以拿出來再換喔！" };
 }
 
 // 選項是不是被鎖住：官方 condition.lock 指定的那一個，要問對人才能拿。

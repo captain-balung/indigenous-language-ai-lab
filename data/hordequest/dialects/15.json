@@ -654,8 +654,8 @@
       "intro": "今天家裡要辦婚禮，很多親戚都來了。看到大家忙得不可開交，主角決定要幫大家一起準備。",
       "characters": [
         {
-          "id": "classmate",
-          "name": "同學",
+          "id": "protagonist",
+          "name": "主角",
           "imageUrl": "https://web.klokah.tw/interact/hordequest/img/find/girl.png"
         },
         {
@@ -668,8 +668,8 @@
         {
           "id": "15-hordequest-find-1",
           "order": 1,
-          "speaker": "classmate",
-          "speakerName": "同學",
+          "speaker": "protagonist",
+          "speakerName": "主角",
           "indigenousText": "Bubu, hbaraw bay tndadal ka wisu miyah tuhuy sapah diyax saya hay!",
           "chineseText": "媽媽今天家裡來了好多親戚哦！",
           "audioUrl": "https://web.klokah.tw/text/sound/66167/923826.mp3",
@@ -690,8 +690,8 @@
         {
           "id": "15-hordequest-find-3",
           "order": 3,
-          "speaker": "classmate",
-          "speakerName": "同學",
+          "speaker": "protagonist",
+          "speakerName": "主角",
           "indigenousText": "Qrasun balay wah! Bsiyaq bay ini tqita dhiya da!",
           "chineseText": "好開心喔！很久沒有看到他們了！",
           "audioUrl": "https://web.klokah.tw/text/sound/66167/923828.mp3",
@@ -712,8 +712,8 @@
         {
           "id": "15-hordequest-find-5",
           "order": 5,
-          "speaker": "classmate",
-          "speakerName": "同學",
+          "speaker": "protagonist",
+          "speakerName": "主角",
           "indigenousText": "Iyaq, qulung ku mpdayaw!",
           "chineseText": "好的，我一定會！",
           "audioUrl": "https://web.klokah.tw/text/sound/66167/923830.mp3",
@@ -734,8 +734,8 @@
         {
           "id": "15-hordequest-find-7",
           "order": 7,
-          "speaker": "classmate",
-          "speakerName": "同學",
+          "speaker": "protagonist",
+          "speakerName": "主角",
           "indigenousText": "Yaku ka miyah dmayaw!",
           "chineseText": "我來幫忙！",
           "audioUrl": "https://web.klokah.tw/text/sound/66167/923832.mp3",
@@ -1121,7 +1121,7 @@
         {
           "id": "15-hordequest-find-quest-3",
           "order": 3,
-          "quest": "爸爸在點聘禮的數量，發現檳榔數量不對。",
+          "quest": "爸爸在點聘禮的數量，沒有看到檳榔，被放去哪裡了呢?",
           "tips": "趕快問問看其他人「你有看到檳榔嗎？」，找出檳榔，把它們放在一起吧！",
           "goal": {
             "kind": "take",
@@ -1523,12 +1523,12 @@
         {
           "id": "protagonist",
           "name": "主角",
-          "imageUrl": "https://web.klokah.tw/interact/hordequest/img/outside/boy-1.png"
+          "imageUrl": "https://web.klokah.tw/interact/hordequest/img/outside/boy-2.png"
         },
         {
           "id": "sibling",
           "name": "哥哥",
-          "imageUrl": "https://web.klokah.tw/interact/hordequest/img/outside/boy-2.png"
+          "imageUrl": "https://web.klokah.tw/interact/hordequest/img/outside/boy-1.png"
         },
         {
           "id": "mother",
@@ -1545,7 +1545,7 @@
           "indigenousText": "Ukan, diyax sngayan ka kusun, ida su musa inu?",
           "chineseText": "Ukan，明天是星期天，你打算去哪裡？",
           "audioUrl": "https://web.klokah.tw/text/sound/65691/918642.mp3",
-          "imageUrl": "https://web.klokah.tw/interact/hordequest/img/outside/boy-1.png",
+          "imageUrl": "https://web.klokah.tw/interact/hordequest/img/outside/boy-2.png",
           "backgroundUrl": "https://web.klokah.tw/interact/hordequest/img/outside/1-1.png"
         },
         {
@@ -1556,7 +1556,7 @@
           "indigenousText": "Tuhuy ku Lubi musa siyaw yayung muduh siyang ka kusun, isu wa?",
           "chineseText": "我明天要和 Lubi 去溪邊烤肉，你呢？",
           "audioUrl": "https://web.klokah.tw/text/sound/65691/918643.mp3",
-          "imageUrl": "https://web.klokah.tw/interact/hordequest/img/outside/boy-2.png",
+          "imageUrl": "https://web.klokah.tw/interact/hordequest/img/outside/boy-1.png",
           "backgroundUrl": "https://web.klokah.tw/interact/hordequest/img/outside/1-2.png"
         },
         {
@@ -1567,7 +1567,7 @@
           "indigenousText": "Bhangun pa so bay malu balay plahan hay! Malu ku msupu musa ka yaku uri hu?",
           "chineseText": "聽起來很好玩！我也可以一起去嗎？",
           "audioUrl": "https://web.klokah.tw/text/sound/65691/918644.mp3",
-          "imageUrl": "https://web.klokah.tw/interact/hordequest/img/outside/boy-1.png",
+          "imageUrl": "https://web.klokah.tw/interact/hordequest/img/outside/boy-2.png",
           "backgroundUrl": "https://web.klokah.tw/interact/hordequest/img/outside/1-1.png"
         },
         {
@@ -1578,7 +1578,7 @@
           "indigenousText": "Slingi ka bubu su han!",
           "chineseText": "你先問媽媽！",
           "audioUrl": "https://web.klokah.tw/text/sound/65691/918645.mp3",
-          "imageUrl": "https://web.klokah.tw/interact/hordequest/img/outside/boy-2.png",
+          "imageUrl": "https://web.klokah.tw/interact/hordequest/img/outside/boy-1.png",
           "backgroundUrl": "https://web.klokah.tw/interact/hordequest/img/outside/1-2.png"
         },
         {
@@ -1589,7 +1589,7 @@
           "indigenousText": "Bubu, malu ku tuhuy qbsuran mu snaw msupu musa siyaw yayung hu?",
           "chineseText": "媽媽，我可以跟哥哥一起去溪邊嗎？",
           "audioUrl": "https://web.klokah.tw/text/sound/65691/918646.mp3",
-          "imageUrl": "https://web.klokah.tw/interact/hordequest/img/outside/boy-1.png",
+          "imageUrl": "https://web.klokah.tw/interact/hordequest/img/outside/boy-2.png",
           "backgroundUrl": "https://web.klokah.tw/interact/hordequest/img/outside/1-1.png"
         },
         {
@@ -1611,7 +1611,7 @@
           "indigenousText": "Iyaq, mosa nami tqlahang balay!",
           "chineseText": "是的，我們會非常小心的！（沒問題，我們一定會的！）",
           "audioUrl": "https://web.klokah.tw/text/sound/65691/918648.mp3",
-          "imageUrl": "https://web.klokah.tw/interact/hordequest/img/outside/boy-1.png",
+          "imageUrl": "https://web.klokah.tw/interact/hordequest/img/outside/boy-2.png",
           "backgroundUrl": "https://web.klokah.tw/interact/hordequest/img/outside/1-1.png"
         }
       ],

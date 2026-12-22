@@ -236,7 +236,13 @@ function extractDialogue(json, theme, dialectId, dialectName) {
     const indigenousText = stripTags(turn?.text);
     const chineseText = trimDuplicatedIndigenous(stripTags(turn?.textCh));
     const sound = String(turn?.sound ?? "");
-    const speaker = SPEAKER_IMAGES[turn?.image];
+    const baseSpeaker = SPEAKER_IMAGES[turn?.image];
+    const speaker = theme.key === "find" && turn?.image === "girl.png"
+      ? { id: "protagonist", name: "主角" }
+      : baseSpeaker;
+    const rawImage = theme.key === "outside"
+      ? (turn?.image === "boy-1.png" ? "boy-2.png" : turn?.image === "boy-2.png" ? "boy-1.png" : turn?.image)
+      : turn?.image;
     const background = String(turn?.background ?? "");
     if (!indigenousText) throw new Error(`${where} 第 ${order} 輪沒有族語`);
     if (!chineseText) throw new Error(`${where} 第 ${order} 輪沒有中文`);
@@ -255,7 +261,7 @@ function extractDialogue(json, theme, dialectId, dialectName) {
       indigenousText,
       chineseText,
       audioUrl: `${audioBase}/${sound}.mp3`,
-      imageUrl: `${imageBase}/${theme.key}/${turn.image}`,
+      imageUrl: `${imageBase}/${theme.key}/${rawImage}`,
       backgroundUrl: `${imageBase}/${theme.key}/${background}`,
     };
   });

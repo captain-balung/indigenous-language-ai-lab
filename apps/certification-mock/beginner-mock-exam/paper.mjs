@@ -188,7 +188,7 @@ function buildShortAnswer(shard, rng) {
 function buildPictureTalk(shard, rng) {
   const spec = sectionSpecById("pictureTalk");
   const pool = (shard.pictureTalk ?? []).filter((item) => item.tip && item.chineseText && item.imageUrls?.length === 4);
-  if (pool.length < 1) throw new Error("這個方言別沒有可用的看圖說話題材");
+  if (pool.length < 1) throw new Error("這個語言別沒有可用的看圖說話題材");
   const item = pickOne(pool, rng);
 
   const questions = [{
@@ -221,9 +221,9 @@ function buildPictureTalk(shard, rng) {
  */
 export function createPaper({ shard, dialect, seed }) {
   if (!shard || typeof shard !== "object") throw new Error("createPaper 需要方言分片資料");
-  if (!dialect || typeof dialect !== "object") throw new Error("createPaper 需要方言別資訊");
+  if (!dialect || typeof dialect !== "object") throw new Error("createPaper 需要語言別資訊");
   if (!Number.isInteger(seed) || seed < 0) throw new Error("createPaper 需要非負整數 seed");
-  if (shard.dialectId !== dialect.id) throw new Error(`分片是方言 ${shard.dialectId}，但傳入的方言別是 ${dialect.id}`);
+  if (shard.dialectId !== dialect.id) throw new Error(`分片是方言 ${shard.dialectId}，但傳入的語言別是 ${dialect.id}`);
 
   const rng = createRng(seed);
   const speaking = [buildWordReading(shard, rng), buildShortAnswer(shard, rng), buildPictureTalk(shard, rng)];

@@ -5,15 +5,16 @@ import {
   convertToAsrWav, createRecorder, fetchLiveAsrDialects, supportsRecording, transcribe, translateToZh
 } from "../../certification-mock/beginner-mock-exam/recorder.mjs";
 import {
-  THEME_ORDER, addToBasket, buildPlaylist, dialogueTheme, judgeBasket,
-  judgeQuestLine, judgeQuestPick, judgeQuestPrompt, questIsBorrowQuest,
-  questReboundFor, questWrongPersonLine,
+  THEME_ORDER, addToBasket, buildPlaylist, dialogueTheme, evaluateBasket, isNoClueReply,
+  judgeQuestLine, judgeQuestPick, judgeQuestPrompt, questGoalUnlocked, questIsBorrowQuest,
+  questPromptText, questReboundFor, questShouldPlayAskSound, questTargetDisplayName, questWrongPersonLine,
   questIsComplete, questIsLearned, questLineFor, questOptionLocked, questOptions, questPack,
   questProgress, questResultDetail, questResultHeadline, questSceneOptions, questTipsText,
   targetLabel
 } from "./core.mjs";
 import { judgeAiMeaning } from "./semantic-judge.mjs";
 import { wireInputMode } from "../../shared/input-mode.mjs";
+import { formatGlottalDisplay } from "../../shared/symbol-keyboard.mjs";
 
 const $ = (selector) => document.querySelector(selector);
 const ui = {
@@ -29,6 +30,7 @@ const ui = {
   record: $("#record"), recordLabel: $("#record-label"), time: $("#record-time"), recordNote: $("#record-note"),
   state: $("#record-state"), stateText: $("#record-state-text"),
   submit: $("#submit"), rerecord: $("#rerecord"), retry: $("#retry"),
+  submitBusy: $("#submit-busy"), submitBusyText: $("#submit-busy-text"),
   result: $("#result"), next: $("#next"),
   report: $("#report"), score: $("#score-line"), list: $("#score-list"), again: $("#again"),
   questOffer: $("#quest-offer"), startQuest: $("#start-quest"), toQuest: $("#to-quest"),
@@ -37,6 +39,9 @@ const ui = {
   questBack: $("#quest-back"), questProgress: $("#quest-progress"),
   questHint: $("#quest-hint"), questHintBox: $("#quest-hint-box"), questHintWords: $("#quest-hint-words"),
   questBody: $("#quest-body"), questSide: $("#quest-side"), questGoal: $("#quest-goal"),
+  questFeedback: $("#quest-feedback"), questFeedbackMark: $("#quest-feedback-mark"), questFeedbackText: $("#quest-feedback-text"),
+  questNudge: $("#quest-nudge"),
+  questHistoryPanel: $("#quest-history-panel"), questHistoryToggle: $("#quest-history-toggle"), questHistoryList: $("#quest-history-list"),
   questStage: $("#quest-stage"),
   questScene: $("#quest-scene"), questSceneBox: $("#quest-scene-box"), questPlayer: $("#quest-player"),
   questLayers: $("#quest-layers"),
@@ -90,11 +95,81 @@ let runEpoch = 0;
 // （.scene-side 會被搬到關卡畫面），所以送出、錄音狀態都要知道現在是哪一關。
 let mode = "dialogue";
 let pack = null, quests = [], questIndex = 0, questState = null, questTarget = null, questResults = [];
+let questHistory = [];
 // 示範句→同學回應的待接音檔；換句或重播時清掉。
 let questAudioNextUrl = "";
 // 結果面板是共用的，要記住現在顯示的是哪一階段的結果，「再練一次」才知道要重來哪個。
 let reportKind = "dialogue";
 let inputMode = null;
+
+function setPlayingMode(on) {
+  document.body?.classList?.toggle("is-playing", Boolean(on));
+}
+
+function setSubmitBusy(active, text = "確認中，請稍候…") {
+  if (ui.submitBusy) ui.submitBusy.hidden = !active;
+  if (ui.submitBusyText && text) ui.submitBusyText.textContent = text;
+  if (ui.submit) ui.submit.textContent = active ? "確認中…" : "送出這句";
+}
+
+function showQuestFeedback(ok, message) {
+  if (!ui.questFeedback) return;
+  ui.questFeedback.dataset.state = ok ? "ok" : "wrong";
+  if (ui.questFeedbackMark) ui.questFeedbackMark.textContent = ok ? "○" : "✕";
+  if (ui.questFeedbackText) ui.questFeedbackText.textContent = message || (ok ? "答對了！" : "答錯了，再試試看！");
+  ui.questFeedback.hidden = false;
+}
+
+function clearQuestFeedback() {
+  if (!ui.questFeedback) return;
+  ui.questFeedback.hidden = true;
+  ui.questFeedback.dataset.state = "";
+  if (ui.questFeedbackText) ui.questFeedbackText.textContent = "";
+}
+
+function setQuestNudge(text) {
+  if (!ui.questNudge) return;
+  ui.questNudge.textContent = text || "";
+  ui.questNudge.hidden = !text;
+}
+
+function formatReplyBlock({ speaker = "", indigenous = "", chinese = "", extraNote = "" } = {}) {
+  const hasZh = Boolean(chinese);
+  const headParts = [];
+  if (speaker) headParts.push(`<b>${escapeHtml(speaker)}</b>`);
+  if (hasZh) {
+    headParts.push(`<button type="button" class="zh-toggle" data-zh-toggle aria-expanded="false" aria-label="顯示或隱藏中文翻譯">中</button>`);
+  }
+  const head = headParts.length ? `<span class="quest-reply__head">${headParts.join("")}</span>` : "";
+  const ab = indigenous ? `<span class="quest-reply__ab indigenous-text">${escapeHtml(formatGlottalDisplay(indigenous))}</span>` : "";
+  const zh = hasZh ? `<span class="quest-reply__zh" hidden>（${escapeHtml(chinese)}）</span>` : "";
+  const note = extraNote ? `<span class="quest-reply__zh">${escapeHtml(extraNote)}</span>` : "";
+  return `<span class="quest-reply__line">${head}${ab}${zh}${note}</span>`;
+}
+
+function renderQuestHistory() {
+  if (!ui.questHistoryList) return;
+  if (!questHistory.length) {
+    ui.questHistoryList.innerHTML = `<li class="quest-history__empty">還沒有輸入紀錄，點人物並說出族語後會記錄在這裡。</li>`;
+    return;
+  }
+  ui.questHistoryList.innerHTML = [...questHistory].reverse().map((item) => `
+    <li class="quest-history__item" data-ok="${item.ok ? "true" : "false"}">
+      <div class="quest-history__meta">
+        <span>${escapeHtml(item.who)}</span>
+        <span>${escapeHtml(item.inputKind)}</span>
+        <span>${item.ok ? "○ 通過" : "✕ 再試"}</span>
+      </div>
+      <p class="quest-history__ab">${escapeHtml(formatGlottalDisplay(item.indigenous))}</p>
+      ${item.translation ? `<p class="quest-history__zh">翻譯：${escapeHtml(item.translation)}</p>` : ""}
+    </li>
+  `).join("");
+}
+
+function recordQuestHistory(entry) {
+  questHistory.push(entry);
+  renderQuestHistory();
+}
 
 function setState(key, override) {
   const [icon, text] = STATES[key] || STATES.idle;
@@ -224,7 +299,7 @@ function updateModelNote() {
   if (!ethnicity) { ui.modelNote.textContent = ""; return; }
   const { model, usable, reason } = asrStateFor(ethnicity);
   ui.modelNote.textContent = usable
-    ? `${selectedDialect?.name || "所選方言"}將使用「${ethnicity}」族級模型 ${model} 進行辨識。打字作答不經過語音辨識。`
+    ? `${selectedDialect?.name || "所選語言別"}將使用「${ethnicity}」族級模型 ${model} 進行辨識。打字作答不經過語音辨識。`
     : `${ethnicity}目前無法使用語音辨識：${reason}。仍可打字作答。`;
   ui.modelNote.dataset.blocked = usable ? "false" : "true";
 }
@@ -284,7 +359,7 @@ function syncInputPanel() {
 ui.ethnicity.addEventListener("change", () => {
   resetScene();
   const choices = DIALECTS.filter((item) => item.ethnicity === ui.ethnicity.value);
-  ui.dialect.innerHTML = `<option value="">請選擇方言別</option>${choices.map((item) => `<option value="${item.id}">${item.name}</option>`).join("")}`;
+  ui.dialect.innerHTML = `<option value="">請選擇語言別</option>${choices.map((item) => `<option value="${item.id}">${item.name}</option>`).join("")}`;
   ui.dialect.disabled = !choices.length;
   updateModelNote();
   updateStart();
@@ -375,7 +450,7 @@ function updateSceneNote() {
   if (!shard) return;
   const theme = dialogueTheme(shard, themeKey);
   if (!exchanges.length) {
-    ui.api.textContent = "△ 這個方言目前沒有可播放的情境對話";
+    ui.api.textContent = "△ 這個語言別目前沒有可播放的情境對話";
     ui.api.dataset.state = "fallback";
     return;
   }
@@ -386,6 +461,7 @@ function updateSceneNote() {
 ui.start.addEventListener("click", () => {
   if (!exchanges.length) return;
   index = 0;
+  setPlayingMode(true);
   ui.scene.hidden = false;
   ui.report.hidden = true;
   // 情境一旦開始就把 STEP 1 收起來，這一頁只留對話；要改設定再按「回到設定」。
@@ -396,8 +472,9 @@ ui.start.addEventListener("click", () => {
 });
 
 // STEP 1 與 STEP 2 各自是一個畫面：回到設定時收掉場景、清掉對話進度，
-// 但語言別與已載入的教材留著，改場景或改方言別就能直接重來。
+// 但語言別與已載入的教材留著，改場景或改語言別就能直接重來。
 function showSetup() {
+  setPlayingMode(false);
   resetProgress();
   ui.setup.hidden = false;
   ui.sceneIntro.textContent = "";
@@ -430,7 +507,7 @@ function showExchange() {
   // 顯示當句中文與族語；不收音、不用開口回應。
   ui.zh.textContent = exchange.chineseText;
   ui.zh.hidden = false;
-  ui.indigenous.textContent = exchange.indigenousText;
+  ui.indigenous.textContent = formatGlottalDisplay(exchange.indigenousText);
   ui.indigenous.hidden = false;
   ui.myTurn.hidden = true;
   ui.sceneBody.classList.add("scene-body--solo");
@@ -540,6 +617,7 @@ function mountInputPanel(host) {
 // 對話進行中也可以直接進來，questResults 留著，切回去時對話停在原來那一輪。
 function startQuest(level) {
   if (!quests.length) return;
+  setPlayingMode(true);
   mode = "quest";
   questIndex = Number.isInteger(level) && level >= 0 && level < quests.length ? level : 0;
   if (!Number.isInteger(level)) questResults = [];
@@ -628,6 +706,11 @@ function resetQuestRun() {
       : []
   };
   questTarget = null;
+  questHistory = [];
+  renderQuestHistory();
+  setSubmitBusy(false);
+  clearQuestFeedback();
+  setQuestNudge("");
   ui.questAutoAsk.hidden = true;
   ui.questReward.hidden = true;
   ui.questReward.removeAttribute("src");
@@ -768,9 +851,9 @@ function renderQuestGoal(quest) {
     return;
   }
   ui.questTags.hidden = true;
-  // 官方 ask() 只有在問到一次正確句子後才顯示 respond-box；在那之前
-  // 選項、購物籃、點擊提示都先收起來，避免看起來可以直接跳過提問。
-  const ready = (questState?.learned ?? []).length > 0;
+  // 官方 ask() 只有在問到一次正確句子後才顯示 respond-box；有 lock 的關卡（如月桃葉）
+  // 須等到問到解鎖對象才顯示購物籃，避免剛問到「我也不知道」就跳出回答區。
+  const ready = questGoalUnlocked(quest, questState);
   if (goal.kind === "select" || goal.kind === "selectAndSpeak") {
     ui.questGoal.hidden = !ready;
     if (!ready) { ui.questGoal.innerHTML = ""; return; }
@@ -886,7 +969,7 @@ function showQuest() {
   ui.questCount.textContent = `第 ${questIndex + 1} / ${quests.length} 關`;
   // 從「下一關」或關卡鈕換關時都要重畫；否則左上角目前關卡的標記會停在舊關。
   renderLevelPicker();
-  ui.questText.textContent = quest.quest;
+  ui.questText.textContent = questPromptText(quest);
   const tips = questTipsText(quest);
   const isEnd = quest.goal.kind === "end";
   ui.questTips.textContent = tips;
@@ -897,7 +980,10 @@ function showQuest() {
   ui.questReplay.hidden = isEnd;
   ui.questAudioState.hidden = isEnd;
   ui.questSpeaker.textContent = "任務";
-  ui.questHintWords.innerHTML = (quest.hintWords ?? []).map((word) => `<li>${escapeHtml(String(word).replace(/[，。！？、,.!?]/g, ""))}</li>`).join("");
+  const shuffledHints = shuffledOptions(quest.hintWords ?? []);
+  ui.questHintWords.innerHTML = shuffledHints
+    .map((word) => `<li>${escapeHtml(formatGlottalDisplay(String(word).replace(/[，。！？、,.!?]/g, "")))}</li>`)
+    .join("");
   setSceneImage(ui.questScene, quest.sceneUrl || pack.sceneUrl || "");
   // 主角是上課用語才有的獨立圖層，尋找物品與戶外活動的主角畫在場景裡。
   // 主角是獨立的整幅圖層，只有上課用語有；尋找物品與戶外活動的主角畫在場景圖裡。
@@ -984,7 +1070,7 @@ function syncQuestMarks() {
       }
     }
   }
-  const ready = (questState?.learned ?? []).length > 0;
+  const ready = questGoalUnlocked(quest, questState);
   for (const button of ui.questLayers.querySelectorAll("[data-option]")) {
     const id = button.dataset.option;
     const locked = questOptionLocked(quest, id, questState);
@@ -1124,6 +1210,7 @@ function placeNameCard(targetId, cardId) {
   const expected = quest.goal.answers?.[targetId] ?? "";
   if (card.text !== expected) {
     playJudgeSound(false);
+    showQuestFeedback(false, "名牌放錯人了，再聽一次或換一位試試看！");
     questState.selectedCard = cardId;
     // updateQuestProgress 會重畫候選區，並把「可以放名牌」的同學標成 is-placing。
     updateQuestProgress();
@@ -1131,6 +1218,7 @@ function placeNameCard(targetId, cardId) {
     return false;
   }
   playJudgeSound(true);
+  showQuestFeedback(true, "放對了！");
   delete questState.placed[targetId];
   delete questState.cardAt[targetId];
   questState.placed[targetId] = card.text;
@@ -1156,9 +1244,7 @@ function returnNameCard(targetId) {
 }
 
 function targetPersonName(targetId, quest) {
-  return quest?.themeKey === "lesson"
-    ? `${targetLabel(targetId, quest)}的同學`
-    : `${targetLabel(targetId, quest)}的人`;
+  return questTargetDisplayName(targetId, quest);
 }
 
 // 任務現在只剩一種主要動作：
@@ -1287,6 +1373,7 @@ function selectTarget(targetId) {
   syncTargetLooks();
   ui.questSpeaker.textContent = "任務";
   clearQuestResult();
+  clearQuestFeedback();
   syncQuestMarks();
   syncInputPanel();
   focusQuestInput();
@@ -1543,21 +1630,22 @@ function pickSceneOption(optionId) {
 }
 
 // take：按確定才判對錯（官方也是這樣，順序不影響結果）。
-// 對／錯的回饋照官方只有音效（right／wrong），不畫結果卡。
+// 除了音效外，同時顯示 ○ / ✕ 畫面回饋與數量不足提示。
 function confirmBasket() {
   const quest = currentQuest();
   if (!quest) return;
-  const ok = judgeBasket(quest, questState.taken);
-  playJudgeSound(ok);
-  if (ok) { finishQuest(); return; }
+  const outcome = evaluateBasket(quest, questState.taken);
+  playJudgeSound(outcome.ok);
+  showQuestFeedback(outcome.ok, outcome.message);
+  if (outcome.ok) { finishQuest(); return; }
   clearQuestResult();
 }
 
 // 官方的 select／take／select&order 在還沒答對一句之前，右欄根本不顯示（
-// ask() code!=0 才 show。）這裡用同一個閘：問到人之前點選項一律不收。
+// ask() code!=0 才 show。）有 lock 的關卡須等問到解鎖者才開放。
 function questPickGated(quest) {
   const kind = quest?.goal?.kind;
-  return (kind === "select" || kind === "take" || kind === "selectAndSpeak") && !(questState?.learned ?? []).length;
+  return (kind === "select" || kind === "take" || kind === "selectAndSpeak") && !questGoalUnlocked(quest, questState);
 }
 
 // select：選一個就判（判定音效照官方 respondClick：對 right、錯 wrong）。
@@ -1582,8 +1670,10 @@ function pickQuestOption(optionId) {
   if (quest.goal.kind === "selectAndSpeak") {
     if (!outcome.ok) {
       playJudgeSound(false);
+      showQuestFeedback(false, "不是這一位喔，再想想看是誰借你刀子！");
       return;
     }
+    showQuestFeedback(true, "選對人了！接著用族語向對方道謝。");
     questState.picked = optionId;
     questTarget = null;
     clearQuestResult();
@@ -1605,6 +1695,7 @@ function confirmSelectOption() {
   if (!quest || quest.goal.kind !== "select" || !questState?.picked || pending) return;
   const outcome = judgeQuestPick(quest, questState.picked, questState);
   playJudgeSound(outcome.ok);
+  showQuestFeedback(outcome.ok, outcome.ok ? "答對了！" : "答錯了，再想想看線索再選一次！");
   if (outcome.ok) { finishQuest(); return; }
   clearQuestResult();
 }
@@ -1616,9 +1707,12 @@ function handleQuestClick() {
   // 原版要先問到人，`ask()` 才會顯示可點的門；不能直接點門跳過提問。
   if (!(questState?.learned ?? []).length) {
     playJudgeSound(false);
+    showQuestFeedback(false, "先問問看其他人再找找看！");
     return;
   }
   playJudgeSound(true);
+  showQuestFeedback(true, "找到了！答對了！");
+  setQuestNudge("");
   if (quest.goal.backgroundUrl) {
     setSceneImage(ui.questScene, quest.goal.backgroundUrl);
     ui.questLayers.innerHTML = "";
@@ -1685,8 +1779,9 @@ function finishQuest() {
   // 官方完成時會播一句收尾台詞（方言別 JSON 的 stage.complete.sound），
   // 收起台詞（例如第 4 關點門後的 Ini kaku…）也照官方顯示在任務卡。
   if (quest.closing?.text) {
-    ui.questReply.innerHTML = `<span class="quest-reply__line">${escapeHtml(quest.closing.text)}</span>`;
+    ui.questReply.innerHTML = formatReplyBlock({ indigenous: quest.closing.text, chinese: quest.closing.chineseText || "" });
   }
+  setQuestNudge("");
   if (quest.closing?.audioUrl) scheduleQuestVoice(() => playQuestClip(quest.closing.audioUrl));
   ui.questSpeaker.textContent = "任務完成";
   // 關卡鈕上的完成標記要立刻更新，不然要換關卡才看得到。
@@ -1784,6 +1879,26 @@ ui.questHint.addEventListener("click", () => {
   ui.questHint.setAttribute("aria-expanded", String(open));
 });
 
+ui.questReply?.addEventListener("click", (event) => {
+  const toggle = event.target.closest("[data-zh-toggle]");
+  if (!toggle) return;
+  const line = toggle.closest(".quest-reply__line");
+  const zh = line?.querySelector(".quest-reply__zh");
+  if (!zh) return;
+  const opening = zh.hidden;
+  zh.hidden = !opening;
+  toggle.classList.toggle("is-open", opening);
+  toggle.setAttribute("aria-expanded", String(opening));
+});
+
+ui.questHistoryToggle?.addEventListener("click", () => {
+  if (!ui.questHistoryList) return;
+  const opening = ui.questHistoryList.hidden;
+  ui.questHistoryList.hidden = !opening;
+  ui.questHistoryToggle.textContent = opening ? "關閉" : "開啟";
+  ui.questHistoryToggle.setAttribute("aria-expanded", String(opening));
+});
+
 function setQuestAudioState(state, text) {
   ui.questAudioState.dataset.state = state;
   ui.questAudioState.textContent = text;
@@ -1857,17 +1972,19 @@ function showBorrowRefusal(targetId) {
   ui.questAudio.removeAttribute("src");
   questAudioNextUrl = "";
   setQuestAudioState("idle", "沒有回應錄音");
-  const who = targetId
-    ? `${targetLabel(targetId, quest)}${quest.themeKey === "lesson" ? "同學" : "的人"}`
-    : "";
+  const who = targetId ? targetPersonName(targetId, quest) : "";
   if (who) ui.questSpeaker.textContent = `${who}說`;
   if (line?.reply) {
-    const chinese = line.reply.chineseText ? `　（${line.reply.chineseText}）` : "";
-    ui.questReply.innerHTML = `<span class="quest-reply__line"><b>${escapeHtml(who)}</b><span class="quest-reply__ab">${escapeHtml(line.reply.indigenousText)}</span><span class="quest-reply__zh">${escapeHtml(chinese)}</span></span>`;
+    ui.questReply.innerHTML = formatReplyBlock({
+      speaker: who,
+      indigenous: line.reply.indigenousText,
+      chinese: line.reply.chineseText || ""
+    });
     if (line.reply.audioUrl) scheduleQuestVoice(() => playQuestClip(line.reply.audioUrl));
   } else {
     ui.questReply.textContent = "我沒有";
   }
+  showQuestFeedback(false, "他沒有多的，換問另一位同學試試看！");
   // 這個人已經回答過了，把選取狀態收掉，下一步才不會一直停在錯誤的人。
   questTarget = null;
   syncTargetLooks();
@@ -1888,11 +2005,13 @@ const runQuestLine = createSingleFlight(async () => {
   // play() 還會被中斷，畫面上變成「無法播放」。
   ui.questAudio.pause();
   clearQuestResult();
+  clearQuestFeedback();
   pending = true;
   ui.submit.disabled = true;
   ui.retry.disabled = true;
   ui.retry.hidden = true;
   ui.record.disabled = true;
+  setSubmitBusy(true, typed ? "確認中，請稍候…" : "轉檔中，請稍候…");
 
   // 借筆／借橡皮擦：選到不對的人就直接得到那位同學的官方回應（我只有一隻／我也沒有），
   // 不必等辨識；不能先判定句子，否則對方自己的名字句會被當成問對，無法過關卻給了正面回應。
@@ -1918,7 +2037,8 @@ const runQuestLine = createSingleFlight(async () => {
     }
     if (dropped(epoch)) return;
     setState("transcribing");
-    const slowHint = setTimeout(() => { if (epoch === runEpoch) setState("slow"); }, SLOW_HINT_AFTER_MS);
+    setSubmitBusy(true, "辨識中，請稍候…");
+    const slowHint = setTimeout(() => { if (epoch === runEpoch) { setState("slow"); setSubmitBusy(true, "辨識中，長句需要較久，請稍候…"); } }, SLOW_HINT_AFTER_MS);
     try {
       indigenous = await transcribe(wav, selectedDialect.ethnicity);
       lastHeard = indigenous;
@@ -1935,6 +2055,7 @@ const runQuestLine = createSingleFlight(async () => {
     if (dropped(epoch)) return;
   }
 
+  setSubmitBusy(true, "確認中，請稍候…");
   let translation = "";
   try {
     translation = await translateToZh(indigenous, selectedDialect.code);
@@ -1960,6 +2081,7 @@ const runQuestLine = createSingleFlight(async () => {
   if (judged.verdict === "retry") {
     const targetChinese = thanking ? (quest.goal.promptChinese || "") : (judged.line?.chineseText || "");
     setState("transcribing", "AI 判別中，請稍候");
+    setSubmitBusy(true, "AI 確認中，請稍候…");
     aiOutcome = await judgeAiMeaning({ translation, targetChinese });
     if (dropped(epoch)) return;
     if (aiOutcome.pass) {
@@ -1967,13 +2089,20 @@ const runQuestLine = createSingleFlight(async () => {
       aiOutcome = null;
     }
   }
-  // 畫面上不顯示「對／錯」判定：先響 right／wrong，再聽到回應；場景跟進度自己往前。
-  // 沒對上就靜靜再說一次（錯 3 次會出現「自動說這句」當出口）。
+  const inputKind = typed ? "打字" : "語音辨識";
+  const historyWho = thanking ? "道謝" : (questTarget ? targetPersonName(questTarget, quest) : "任務");
+  const passed = judged.verdict === "exact" || judged.verdict === "semantic";
+  recordQuestHistory({ who: historyWho, inputKind, indigenous, translation, ok: passed });
+
+  // 提問找線索的關卡（find／outside）問對不播「答對音效」（對齊官方 quest-find／quest-outside）；
+  // 僅在指定問人（askRightPerson）與道謝完成時播答對音效與畫面提醒。
   let lostTarget = false;
-  if (judged.verdict === "exact" || judged.verdict === "semantic") {
-    playJudgeSound(true);
-    if (thanking) finishQuest();
-    else {
+  if (passed) {
+    if (thanking || questShouldPlayAskSound(quest)) playJudgeSound(true);
+    if (thanking) {
+      showQuestFeedback(true, "答對了！");
+      finishQuest();
+    } else {
       const line = judged.line;
       // 先排回應再更新畫面；若這一答剛好過關，finishQuest 的收尾台詞會排在回應之後。
       scheduleQuestVoice(() => playQuestReply(line));
@@ -1981,9 +2110,9 @@ const runQuestLine = createSingleFlight(async () => {
     }
   } else if (judged.verdict === "retry" || judged.verdict === "wrongTarget") {
     playJudgeSound(false);
+    showQuestFeedback(false, judged.verdict === "wrongTarget" ? "這句要對另一個人說，換個人試試看！" : "還沒對上，再說一次試試看！");
     // 這關內的失敗累計（官方 count_w 只算「說了但沒對上」），滿 3 次出現「自動說這句」；
-    // 失敗本身不畫「你答錯了」的結果卡，而是照官方讓那位同學說 rebound
-    // （「什麼？／不知道」）：任務卡的回應行顯示他說的話、播 rebound 錄音。
+    // 失敗本身照官方讓那位同學說 rebound（「什麼？／不知道」）。
     questState.failures = (questState.failures ?? 0) + 1;
     updateAutoAsk();
     const reboundId = questTarget
@@ -1992,17 +2121,18 @@ const runQuestLine = createSingleFlight(async () => {
     if (rebound?.audioUrl) {
       scheduleQuestVoice(() => playQuestClip(rebound.audioUrl));
       if (reboundId) ui.questSpeaker.textContent = `${targetPersonName(reboundId, quest)}說`;
-      // 回應文字照官方 textCh（「什麼？／不知道」），不另外改寫成別的句子。
-      // AI 連不上時在後面註明原因（逾時／proxy 沒開／金鑰等），避免讓人以為是
-      // AI「聽不懂」；AI 判意思不同時不打擾畫面，只在 console 留一句 AI 的說明。
       const aiHint = aiOutcome?.reason === "failed"
-        ? `　（AI 判別暫時連不上：${aiOutcome.error ?? "不明原因"}；這次照教材字面判定）`
+        ? `（AI 判別暫時連不上：${aiOutcome.error ?? "不明原因"}；這次照教材字面判定）`
         : "";
       if (aiOutcome?.reason === "rejected") {
         console.log("[AI 判別] 認為意思不同：", aiOutcome.rationale);
       }
-      const reboundChinese = rebound.chineseText ? `　（${rebound.chineseText}）` : "";
-      ui.questReply.innerHTML = `<span class="quest-reply__line"><span class="quest-reply__ab">${escapeHtml(rebound.indigenousText)}</span><span class="quest-reply__zh">${escapeHtml(reboundChinese)}${escapeHtml(aiHint)}</span></span>`;
+      ui.questReply.innerHTML = formatReplyBlock({
+        speaker: reboundId ? targetPersonName(reboundId, quest) : "",
+        indigenous: rebound.indigenousText,
+        chinese: rebound.chineseText || "",
+        extraNote: aiHint
+      });
     }
     clearQuestResult();
     // 答錯就把輸入面板收起，人物重新成為唯一下一步；要重說就再點一次同一位。
@@ -2026,11 +2156,11 @@ function renderLearnedReplies() {
   if (quest?.goal.kind === "nameTags") { ui.questReply.textContent = ""; return; }
   const heard = (quest?.lines ?? []).filter((line) => questIsLearned(quest, line.targetId, questState));
   if (!heard.length) { ui.questReply.textContent = ""; return; }
-  const person = quest?.themeKey === "lesson" ? "同學" : "的人";
-  ui.questReply.innerHTML = heard.map((line) => {
-    const chinese = line.reply.chineseText ? `　（${line.reply.chineseText}）` : "";
-    return `<span class="quest-reply__line"><b>${targetLabel(line.targetId, quest)}${person}</b><span class="quest-reply__ab">${escapeHtml(line.reply.indigenousText)}</span><span class="quest-reply__zh">${escapeHtml(chinese)}</span></span>`;
-  }).join("");
+  ui.questReply.innerHTML = heard.map((line) => formatReplyBlock({
+    speaker: targetPersonName(line.targetId, quest),
+    indigenous: line.reply.indigenousText,
+    chinese: line.reply.chineseText || ""
+  })).join("");
 }
 
 function onQuestAnswered(line, { skipReplyAudio = false } = {}) {
@@ -2047,8 +2177,22 @@ function onQuestAnswered(line, { skipReplyAudio = false } = {}) {
   if (!skipReplyAudio) playQuestReply(line);
   ui.answer.value = "";
   updateQuestProgress();
-  if (questIsComplete(quest, questState)) { finishQuest(); return; }
+  if (questIsComplete(quest, questState)) {
+    showQuestFeedback(true, "答對了！");
+    finishQuest();
+    return;
+  }
   ui.questSpeaker.textContent = "任務";
+  // 關卡情境引導提示：
+  // 1) 婚禮第 4 關三人皆問過後若尚未找到哥哥 → 提示點點看畫面。
+  // 2) 回答「我也不知道」等無線索或鎖定物品尚未解鎖 → 提示「再問問其他人」。
+  if (quest.themeKey === "find" && quest.order === 4 && questState.learned.length >= (quest.targets ?? []).length) {
+    setQuestNudge("點點看畫面，哥哥會藏在哪裡呢？");
+  } else if (!questGoalUnlocked(quest, questState) || isNoClueReply(line.reply?.chineseText)) {
+    setQuestNudge("再問問其他人");
+  } else {
+    setQuestNudge("");
+  }
   // 名牌關：還有人沒問時把焦點留在人物，讓「先問下一位」和「先放名牌」都走得通；
   // 兩位都問完才把焦點與畫面帶到名牌。其他關卡把焦點交給剛出現的選項／籃子／門。
   if (quest.goal.kind === "nameTags") {
@@ -2100,6 +2244,7 @@ function clearQuestResult() {
 function finishQuestTurn({ keepRecording = false } = {}) {
   pending = false;
   graded = false;
+  setSubmitBusy(false);
   ui.retry.disabled = false;
   // 服務暫時失敗時保留錄音，讓「重試判定」可以原檔重送，不必重錄。
   const keepRetry = !ui.retry.hidden;
@@ -2119,6 +2264,7 @@ function finishQuestTurn({ keepRecording = false } = {}) {
 }
 
 function showQuestReport() {
+  setPlayingMode(false);
   ui.quest.hidden = true;
   mountInputPanel(ui.sceneBody);
   mode = "dialogue";

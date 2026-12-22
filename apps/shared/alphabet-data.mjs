@@ -59,7 +59,7 @@ export function engineOptions(activity) {
     loadShard,
     buildRound,
     unitLabel: (question) => question.lessonTitleCh || `字母 ${question.lessonTitle}`,
-    emptyRound: activity === "retell" ? "這個字母目前沒有可出的題。" : "這個方言目前沒有可出的題。",
+    emptyRound: activity === "retell" ? "這個字母目前沒有可出的題。" : "這個語言別目前沒有可出的題。",
     pickLetter: activity === "retell",
     letterImage: activity === "retell" ? letterImage : null,
     fixedLevel: activity === "retell" ? 0 : LEVEL

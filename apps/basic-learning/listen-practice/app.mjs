@@ -21,8 +21,8 @@ ui.ethnicity.addEventListener("change", () => {
   resetQuiz();
   const list = DIALECTS.filter((item) => item.ethnicity === ui.ethnicity.value);
   ui.dialect.innerHTML = list.length
-    ? `<option value="">請選擇方言別</option>${list.map((item) => `<option value="${item.id}">${escapeHtml(item.name)}</option>`).join("")}`
-    : `<option value="">請先選擇語言別</option>`;
+    ? `<option value="">請選擇語言別</option>${list.map((item) => `<option value="${item.id}">${escapeHtml(item.name)}</option>`).join("")}`
+    : `<option value="">請先選擇族別</option>`;
   ui.dialect.disabled = !list.length;
   updateStart();
 });

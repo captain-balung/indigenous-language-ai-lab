@@ -203,7 +203,7 @@ function updateModelNote() {
   const ethnicity = ui.ethnicity.value;
   if (!ethnicity) { ui.modelNote.textContent = ""; return; }
   const { model, usable, reason } = asrStateFor(ethnicity);
-  const dialectName = selectedDialect?.name || "所選方言";
+  const dialectName = selectedDialect?.name || "所選語言別";
   ui.modelNote.textContent = usable
     ? `${dialectName}將使用「${ethnicity}」族級模型 ${model} 進行辨識。打字作答不經過語音辨識。`
     : `${ethnicity}目前無法使用語音辨識：${reason}。仍可打字作答。`;
@@ -225,7 +225,7 @@ function updateSubmit() {
 ui.ethnicity.addEventListener("change", () => {
   resetQuiz();
   const choices = DIALECTS.filter((item) => item.ethnicity === ui.ethnicity.value);
-  ui.dialect.innerHTML = `<option value="">請選擇方言別</option>${choices.map((item) => `<option value="${item.id}">${item.name}</option>`).join("")}`;
+  ui.dialect.innerHTML = `<option value="">請選擇語言別</option>${choices.map((item) => `<option value="${item.id}">${item.name}</option>`).join("")}`;
   ui.dialect.disabled = !choices.length;
   updateModelNote();
   updateStart();
@@ -414,7 +414,7 @@ const runFlow = createSingleFlight(async () => {
       clearTimeout(slowHint);
       if (current !== attempt) { finishFlow(); return; }
       setState("failed", "這次沒有辨識成功");
-      showResult("unavailable", `目前無法辨識（${error.message}），你的答案尚未被判錯。`);
+      showResult("unavailable", `目前無法辨識（${error.message}），請再試一次。`);
       ui.retry.hidden = false;
       finishFlow();
       return;
@@ -456,7 +456,7 @@ const runFlow = createSingleFlight(async () => {
         : semanticMatch(translation, targetQuestion.chineseText);
     } catch (error) {
       if (current !== attempt) { finishFlow(); return; }
-      showResult("unavailable", `目前無法完成判定（${error.message}），你的答案尚未被判錯。`);
+      showResult("unavailable", `目前無法完成判定（${error.message}），請再試一次。`);
       ui.retry.hidden = false;
       finishFlow();
       return;
@@ -484,7 +484,7 @@ function finishFlow() {
 }
 
 async function translateAnswer(text) {
-  if (!translationCodes.has(selectedDialect.code)) throw new Error("此方言目前沒有翻譯代碼");
+  if (!translationCodes.has(selectedDialect.code)) throw new Error("此語言別目前沒有翻譯代碼");
   return translateToZh(text, selectedDialect.code);
 }
 

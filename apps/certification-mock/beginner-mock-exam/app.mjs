@@ -67,8 +67,8 @@ ui.ethnicity.addEventListener("change", () => {
   const list = DIALECTS.filter((dialect) => dialect.ethnicity === ui.ethnicity.value);
   ui.dialect.disabled = list.length === 0;
   ui.dialect.innerHTML = list.length
-    ? '<option value="">請選擇方言別</option>' + list.map((d) => `<option value="${d.id}">${escapeHtml(d.name)}</option>`).join("")
-    : '<option value="">請先選擇語言別</option>';
+    ? '<option value="">請選擇語言別</option>' + list.map((d) => `<option value="${d.id}">${escapeHtml(d.name)}</option>`).join("")
+    : '<option value="">請先選擇族別</option>';
   ui.start.disabled = true;
   renderModelNote();
 });
@@ -151,7 +151,7 @@ const startExam = createSingleFlight(async () => {
     ui.paperLabel.textContent = `${selectedDialect.name}　練習編號 ${paper.paperId}`;
     renderQuestion();
   } catch (error) {
-    ui.apiStatus.textContent = `無法載入這個方言別的教材（${error.message}）。請稍後再試，或換一個方言別。`;
+    ui.apiStatus.textContent = `無法載入這個語言別的教材（${error.message}）。請稍後再試，或換一個語言別。`;
     ui.apiStatus.dataset.state = "fallback";
   } finally {
     ui.start.textContent = "產生題目並開始練習";
@@ -781,7 +781,7 @@ function showReport() {
         ? "與本題的教材拼寫相符。"
         : entry.status === "mismatched"
           ? "辨識結果與本題的教材拼寫不相符。可能是念法不同，也可能是族級模型的辨識偏差；這不代表你念錯。"
-          : "你的作答尚未被判錯。"}</p>
+          : "此題本次未計分。"}</p>
     </div>`).join("");
 
   const shortBlock = `<h3 class="review-section">口說第二部分：簡答題（${short.pointsSum} / ${short.maxPointsSum} 分）</h3>` + short.review.map((entry) => `

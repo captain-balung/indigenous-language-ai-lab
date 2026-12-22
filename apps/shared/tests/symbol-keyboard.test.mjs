@@ -6,8 +6,8 @@ import { SPECIAL_CHARS, formatGlottalDisplay, insertSymbol, mountSymbolKeyboard 
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
-/* ───── 字元集：與「族語E樂園」全站檢索（klokah.iformosa.com.tw/all_search）一致 ───── */
-assert.deepEqual(SPECIAL_CHARS, ["'", "^", "é", "ṟ", "ɨ", "ʉ"], "符號集須與參考站一致（撇號插半形）");
+/* ───── 字元集：與「族語E樂園」全站檢索一致，喉塞音使用彎曲撇號 ’（U+2019） ───── */
+assert.deepEqual(SPECIAL_CHARS, ["’", "^", "é", "ṟ", "ɨ", "ʉ"], "符號集須與參考站一致（喉塞音為彎曲撇號 ’）");
 
 /* ───── insertSymbol 純函式：游標插入、選取替換、邊界夾住 ───── */
 assert.deepEqual(insertSymbol("abcd", 2, 2, "é"), { value: "abécd", caret: 3 }, "游標處插入");
@@ -134,7 +134,7 @@ assert.ok(/\.symbol-btn\{[^}]*min-height:2\.75rem/.test(sharedCss), "按鈕最�
 assert.ok(/\.symbol-btn:focus-visible\{/.test(sharedCss), "按鈕要有鍵盤焦點樣式");
 assert.ok(/prefers-reduced-motion: reduce\)\{[\s\S]*\.symbol-btn/.test(sharedCss), "動效要卡 reduced-motion");
 
-assert.equal(formatGlottalDisplay("maʼi’^"), "ma'i’^", "顯示喉塞音時把 U+02BC 正規化為標準撇號");
+assert.equal(formatGlottalDisplay("maʼi'’^"), "ma’i’’^", "顯示喉塞音時把 U+02BC 與半形撇號統一正規化為彎曲撇號 ’");
 assert.ok(/\.symbol-btn\{[^}]*font-family:"Times New Roman"/.test(sharedCss), "特殊符號按鈕必須強制使用 Times New Roman");
 
 console.log("PASS: symbol keyboard (reference char set, cursor insert, real click path, mount contracts)");

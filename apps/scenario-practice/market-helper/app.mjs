@@ -5,9 +5,10 @@ import {
 } from "../../certification-mock/beginner-mock-exam/recorder.mjs";
 import {
   BARGAIN_REJECT, BRIEF_PLACEHOLDER, BUDGET, ROUND_SIZE,
-  addToCart, buildBrief, cartPieceCount, cartTotal, emptyCart, emptyUnlocks, giveFreeItem,
-  hintForAttempts, judgeCheckout, judgeStallUtterance, linePieces, matchItemName, pickRoundCatalog,
-  pickVendorFallbackReply, priceLabel, priceQuote, settleBargain, unlockDetail, unlockPrice
+  addToCart, buildBrief, cartPieceCount, cartQtyOf, cartTotal, emptyCart, emptyUnlocks, giveFreeItem,
+  hintForAttempts, isMeaningfulUtterance, judgeCheckout, judgeStallUtterance, linePieces, matchItemName,
+  mentionsSelectedItem, pickRoundCatalog, pickVendorFallbackReply, priceLabel, priceQuote,
+  removeFromCart, setCartQty, settleBargain, shoppingList, unlockDetail, unlockPrice
 } from "./core.mjs";
 import { wireInputMode } from "../../shared/input-mode.mjs";
 import { formatGlottalDisplay } from "../../shared/symbol-keyboard.mjs";
@@ -20,7 +21,8 @@ const ui = {
   scene: $("#scene"), label: $("#dialect-label"), phaseLabel: $("#phase-label"),
   backSetup: $("#back-setup"), budgetFill: $("#budget-fill"), budgetText: $("#budget-text"),
   scenarioText: $("#scenario-text"), missionText: $("#mission-text"), hintText: $("#hint-text"),
-  productGrid: $("#product-grid"), vendorSay: $("#vendor-say"),
+  productGrid: $("#product-grid"), vendorBoard: $("#vendor-board"), vendorSay: $("#vendor-say"),
+  vendorThinking: $("#vendor-thinking"), vendorThinkingText: $("#vendor-thinking-text"),
   askDetail: $("#ask-detail"), toBuy: $("#to-buy"), toAsk: $("#to-ask"),
   speakPanel: $("#speak-panel"), turnTitle: $("#turn-title"), turnHint: $("#turn-hint"),
   replay: $("#replay"), audioState: $("#audio-state"), player: $("#player"),
@@ -29,11 +31,14 @@ const ui = {
   listenSelf: $("#listen-self"), selfPlayer: $("#self-player"), time: $("#record-time"),
   state: $("#record-state"), stateText: $("#record-state-text"), recordNote: $("#record-note"),
   submit: $("#submit"), retry: $("#retry"),
+  submitBusy: $("#submit-busy"), submitBusyText: $("#submit-busy-text"),
   result: $("#result"),
   stuckHint: $("#stuck-hint"), stuckHintText: $("#stuck-hint-text"),
   stuckHintAnswer: $("#stuck-hint-answer"), forceQuote: $("#force-quote"),
-  historyList: $("#history-list"),
-  cartPanel: $("#cart-panel"), cartList: $("#cart-list"), cartTotal: $("#cart-total"), checkout: $("#checkout"),
+  historyToggle: $("#history-toggle"), historyList: $("#history-list"),
+  cartPanel: $("#cart-panel"), targetChecklist: $("#target-checklist"),
+  basketDropzone: $("#basket-dropzone"), basketItems: $("#basket-items"), basketDropHint: $("#basket-drop-hint"),
+  cartList: $("#cart-list"), checkoutFeedback: $("#checkout-feedback"), cartTotal: $("#cart-total"), checkout: $("#checkout"),
   report: $("#report"), reportHeadline: $("#report-headline"), reportDetail: $("#report-detail"),
   reportMath: $("#report-math"), again: $("#again"), backSetupReport: $("#back-setup-report"),
   inputModeToggle: $("#input-mode-toggle"), inputType: $("#input-type"), inputVoice: $("#input-voice")
@@ -67,6 +72,22 @@ let history = [];
 let wrongCounts = new Map();
 let recordingStore = createRecordingStore();
 let selfPlayback = null;
+let draggedItemId = null;
+
+function setVendorBusy(active, vendorText = "老闆正在思考中…", inputText = "確認中，請稍候…") {
+  ui.vendorBoard?.classList.toggle("is-thinking", Boolean(active));
+  if (ui.vendorThinking) ui.vendorThinking.hidden = !active;
+  if (ui.vendorThinkingText && vendorText) ui.vendorThinkingText.textContent = vendorText;
+  if (ui.submitBusy) ui.submitBusy.hidden = !active;
+  if (ui.submitBusyText && inputText) ui.submitBusyText.textContent = inputText;
+  if (ui.submit) ui.submit.textContent = active ? "確認中…" : "送出";
+}
+
+function clearCheckoutFeedback() {
+  if (!ui.checkoutFeedback) return;
+  ui.checkoutFeedback.hidden = true;
+  ui.checkoutFeedback.textContent = "";
+}
 
 function setState(key, override) {
   const [icon, text] = STATES[key] || STATES.idle;
@@ -214,7 +235,7 @@ function updateModelNote() {
   const ethnicity = ui.ethnicity.value;
   if (!ethnicity) { ui.modelNote.textContent = ""; return; }
   const { model, usable, reason } = asrStateFor(ethnicity);
-  const dialectName = selectedDialect?.name || "所選方言";
+  const dialectName = selectedDialect?.name || "所選語言別";
   ui.modelNote.textContent = usable
     ? `${dialectName}將使用「${ethnicity}」族級模型 ${model} 進行辨識。打字作答不經過語音辨識。`
     : `${ethnicity}目前無法使用語音辨識：${reason}。仍可打字作答。`;
@@ -306,6 +327,8 @@ function dealRound() {
   ui.answer.value = "";
   ui.result.hidden = true;
   ui.retry.hidden = true;
+  setVendorBusy(false);
+  clearCheckoutFeedback();
   applyBrief(buildBrief(catalog));
   ui.vendorSay.textContent = "您好，請問想看哪一種？";
   renderPhase();
@@ -350,7 +373,7 @@ ui.ethnicity.addEventListener("change", () => {
   selectedDialect = null;
   const choices = DIALECTS.filter((item) => item.ethnicity === ui.ethnicity.value)
     .filter((item) => !availableDialectIds.size || availableDialectIds.has(item.id));
-  ui.dialect.innerHTML = `<option value="">請選擇方言別</option>${choices.map((item) => `<option value="${item.id}">${item.name}</option>`).join("")}`;
+  ui.dialect.innerHTML = `<option value="">請選擇語言別</option>${choices.map((item) => `<option value="${item.id}">${item.name}</option>`).join("")}`;
   ui.dialect.disabled = !choices.length;
   updateModelNote();
   updateStart();
@@ -371,7 +394,7 @@ async function loadPool() {
   ui.api.textContent = "正在載入貨品詞…";
   try {
     const response = await fetch(`/data/market-helper/dialects/${dialect.id}.json`);
-    if (!response.ok) throw new Error("這個方言目前沒有植物詞表");
+    if (!response.ok) throw new Error("這個語言別目前沒有植物詞表");
     const shard = await response.json();
     if (selectedDialect !== dialect) return;
     dialectPool = Array.isArray(shard.items) ? shard.items : [];
@@ -420,8 +443,9 @@ ui.again.addEventListener("click", () => {
 function renderPhase() {
   const asking = phase === "ask";
   ui.phaseLabel.textContent = asking ? "問價" : "購買";
-  ui.qtyRow.hidden = asking;
-  ui.cartPanel.hidden = asking && cartPieceCount(cart) === 0;
+  ui.speakPanel.hidden = !asking;
+  ui.qtyRow.hidden = true;
+  ui.cartPanel.hidden = asking;
   ui.toBuy.hidden = asking ? unlocks.asked.size < catalog.length : true;
   ui.toAsk.hidden = asking;
   ui.checkout.disabled = asking || cartPieceCount(cart) === 0 || pending;
@@ -441,24 +465,44 @@ function updateDetailButton() {
 }
 
 function renderProducts() {
+  const buying = phase === "buy";
   ui.productGrid.innerHTML = catalog.map((item) => {
     const label = priceLabel(item, unlocks);
-    const selected = item.id === selectedItemId ? " is-selected" : "";
+    const selected = !buying && item.id === selectedItemId ? " is-selected" : "";
     const known = priceQuote(item, unlocks) ? " is-known" : "";
     const img = item.imageUrl
       ? `<img class="product-card__img" src="${escapeHtml(item.imageUrl)}" alt="" width="96" height="96" loading="lazy" referrerpolicy="no-referrer">`
       : `<span class="product-card__art" aria-hidden="true"></span>`;
-    return `<button type="button" class="product-card${selected}${known}" data-id="${escapeHtml(item.id)}" role="listitem">
+    const dragCue = buying
+      ? `<span class="product-card__drag-cue">拖進籃子 / ＋1</span>`
+      : "";
+    return `<button type="button" class="product-card${selected}${known}" data-id="${escapeHtml(item.id)}"${buying ? ' draggable="true"' : ""} role="listitem">
       ${img}
       <strong>${escapeHtml(item.chineseText)}</strong>
-      <span class="product-card__price">${escapeHtml(label || "價錢未問")}</span>
+      <span class="product-card__price">${escapeHtml(label || "點我問價")}</span>
+      ${dragCue}
     </button>`;
   }).join("");
+}
+
+function addOneToBasket(itemId) {
+  const item = catalog.find((row) => row.id === itemId);
+  if (!item || phase !== "buy") return;
+  cart = addToCart(catalog, cart, item.id, 1);
+  clearCheckoutFeedback();
+  const count = cartQtyOf(cart, item.id);
+  ui.vendorSay.textContent = `攤主：${item.chineseText}放進籃子囉，目前 ${count} ${item.unit}！`;
+  renderCart();
+  updateBudget();
 }
 
 ui.productGrid.addEventListener("click", (event) => {
   const button = event.target.closest("[data-id]");
   if (!button) return;
+  if (phase === "buy") {
+    addOneToBasket(button.dataset.id);
+    return;
+  }
   selectedItemId = button.dataset.id;
   ui.result.hidden = true;
   ui.retry.hidden = true;
@@ -468,6 +512,54 @@ ui.productGrid.addEventListener("click", (event) => {
   updateSpeakPanel();
   updateDetailButton();
   renderStuckHint();
+});
+
+ui.productGrid.addEventListener("dragstart", (event) => {
+  if (phase !== "buy") { event.preventDefault(); return; }
+  const card = event.target.closest("[data-id]");
+  if (!card) return;
+  draggedItemId = card.dataset.id;
+  card.classList.add("is-dragging");
+  if (event.dataTransfer) {
+    event.dataTransfer.effectAllowed = "copy";
+    event.dataTransfer.setData("text/plain", draggedItemId);
+  }
+});
+
+ui.productGrid.addEventListener("dragend", () => {
+  draggedItemId = null;
+  for (const el of ui.productGrid.querySelectorAll(".is-dragging")) el.classList.remove("is-dragging");
+  ui.basketDropzone?.classList.remove("is-drag-over");
+});
+
+ui.basketDropzone?.addEventListener("dragover", (event) => {
+  if (phase !== "buy") return;
+  event.preventDefault();
+  if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+  ui.basketDropzone.classList.add("is-drag-over");
+});
+
+ui.basketDropzone?.addEventListener("dragleave", (event) => {
+  if (!ui.basketDropzone.contains(event.relatedTarget)) {
+    ui.basketDropzone.classList.remove("is-drag-over");
+  }
+});
+
+ui.basketDropzone?.addEventListener("drop", (event) => {
+  if (phase !== "buy") return;
+  event.preventDefault();
+  ui.basketDropzone.classList.remove("is-drag-over");
+  const id = draggedItemId || event.dataTransfer?.getData("text/plain");
+  draggedItemId = null;
+  if (id) addOneToBasket(id);
+});
+
+ui.historyToggle?.addEventListener("click", () => {
+  if (!ui.historyList) return;
+  const opening = ui.historyList.hidden;
+  ui.historyList.hidden = !opening;
+  ui.historyToggle.textContent = opening ? "關閉" : "開啟";
+  ui.historyToggle.setAttribute("aria-expanded", String(opening));
 });
 
 function updateSpeakPanel() {
@@ -509,6 +601,41 @@ function updateBudget() {
 }
 
 function renderCart() {
+  const list = shoppingList(catalog);
+  if (ui.targetChecklist) {
+    ui.targetChecklist.innerHTML = list.map((row) => {
+      const have = cartQtyOf(cart, row.itemId);
+      const match = have === row.qty ? "exact" : have > row.qty ? "over" : "few";
+      const mark = match === "exact" ? " ✓" : "";
+      return `<li class="target-checklist__item" data-match="${match}">${escapeHtml(row.chineseText)}：${have} / ${row.qty} ${escapeHtml(row.unit)}${mark}</li>`;
+    }).join("");
+  }
+  if (ui.basketItems) {
+    if (!cart.length) {
+      ui.basketItems.innerHTML = "";
+    } else {
+      ui.basketItems.innerHTML = cart.map((line) => {
+        const item = catalog.find((row) => row.id === line.itemId);
+        const name = item?.chineseText || line.itemId;
+        const count = linePieces(line);
+        const thumb = item?.imageUrl
+          ? `<img src="${escapeHtml(item.imageUrl)}" alt="" referrerpolicy="no-referrer">`
+          : "";
+        return `<span class="basket-chip" data-basket-id="${escapeHtml(line.itemId)}">
+          ${thumb}
+          <span>${escapeHtml(name)} × ${count}</span>
+          <button type="button" class="basket-chip__btn" data-basket-dec="${escapeHtml(line.itemId)}" aria-label="減少一個${escapeHtml(name)}">−</button>
+          <button type="button" class="basket-chip__btn" data-basket-inc="${escapeHtml(line.itemId)}" aria-label="增加一個${escapeHtml(name)}">+</button>
+          <button type="button" class="basket-chip__btn" data-basket-del="${escapeHtml(line.itemId)}" aria-label="拿出${escapeHtml(name)}">×</button>
+        </span>`;
+      }).join("");
+    }
+  }
+  if (ui.basketDropHint) {
+    ui.basketDropHint.textContent = cart.length
+      ? "可繼續拖曳商品進籃子，或按 − / + 調整數量"
+      : "拖曳左側貨架商品到籃子裡";
+  }
   if (!cart.length) {
     ui.cartList.innerHTML = "<li class=\"cart-empty\">籃子還是空的</li>";
   } else {
@@ -524,11 +651,38 @@ function renderCart() {
   ui.checkout.disabled = phase !== "buy" || cartPieceCount(cart) === 0 || pending;
 }
 
+ui.basketItems?.addEventListener("click", (event) => {
+  if (phase !== "buy" || pending) return;
+  const inc = event.target.closest("[data-basket-inc]");
+  if (inc) { addOneToBasket(inc.dataset.basketInc); return; }
+  const dec = event.target.closest("[data-basket-dec]");
+  if (dec) {
+    const id = dec.dataset.basketDec;
+    const line = cart.find((row) => row.itemId === id);
+    if (!line) return;
+    if (line.qty > 0) cart = setCartQty(catalog, cart, id, line.qty - 1);
+    else cart = removeFromCart(cart, id);
+    clearCheckoutFeedback();
+    renderCart();
+    updateBudget();
+    return;
+  }
+  const del = event.target.closest("[data-basket-del]");
+  if (del) {
+    cart = removeFromCart(cart, del.dataset.basketDel);
+    clearCheckoutFeedback();
+    renderCart();
+    updateBudget();
+  }
+});
+
 ui.toBuy.addEventListener("click", () => {
   phase = "buy";
-  ui.vendorSay.textContent = "好的，請問要買哪一種？";
+  ui.vendorSay.textContent = "好的，把清單上的商品拖進菜籃裡，好了按「送出結帳」喔！";
   clearRecording();
+  clearCheckoutFeedback();
   renderPhase();
+  renderProducts();
   updateSpeakPanel();
   renderCart();
   renderStuckHint();
@@ -538,7 +692,9 @@ ui.toAsk.addEventListener("click", () => {
   phase = "ask";
   ui.vendorSay.textContent = "您好，請問想看哪一種？";
   clearRecording();
+  clearCheckoutFeedback();
   renderPhase();
+  renderProducts();
   updateSpeakPanel();
   renderStuckHint();
 });
@@ -632,7 +788,7 @@ ui.submit.addEventListener("click", () => { runFlow(); });
 ui.retry.addEventListener("click", () => { runFlow(); });
 
 async function translateAnswer(text) {
-  if (!selectedDialect) throw new Error("尚未選方言");
+  if (!selectedDialect) throw new Error("尚未選語言別");
   return translateToZh(text, selectedDialect.code);
 }
 
@@ -666,6 +822,7 @@ async function submitTurn(epoch) {
   ui.retry.disabled = true;
   ui.record.disabled = true;
   selfPlayback?.setBusy(true);
+  setVendorBusy(true, "老闆正在聽你說…", typed ? "確認中，請稍候…" : "轉檔中，請稍候…");
 
   let indigenous = typed;
   if (!indigenous) {
@@ -682,14 +839,15 @@ async function submitTurn(epoch) {
     }
     if (dropped(epoch)) return;
     setState("transcribing");
-    const slowHint = setTimeout(() => { if (epoch === runEpoch) setState("slow"); }, SLOW_HINT_AFTER_MS);
+    setVendorBusy(true, "老闆正在聽你說…", "辨識中，請稍候…");
+    const slowHint = setTimeout(() => { if (epoch === runEpoch) { setState("slow"); setVendorBusy(true, "老闆正在仔細聽…", "辨識中，長句需要較久，請稍候…"); } }, SLOW_HINT_AFTER_MS);
     try {
       indigenous = await transcribe(wav, selectedDialect.ethnicity);
       if (dropped(epoch)) return;
     } catch (error) {
       if (dropped(epoch)) return;
       setState("failed", "這次沒有辨識成功");
-      showSpeakResult("undetermined", `目前無法辨識（${error.message}），你的答案尚未被判錯。`);
+      showSpeakResult("undetermined", `目前無法辨識（${error.message}），請稍後再試。`);
       ui.retry.hidden = false;
       finishFlow(epoch, { keepState: true });
       return;
@@ -699,6 +857,16 @@ async function submitTurn(epoch) {
   }
 
   if (dropped(epoch)) return;
+  if (!isMeaningfulUtterance(indigenous)) {
+    setState("failed", "沒有聽到清楚的聲音，請再說一次");
+    ui.vendorSay.textContent = "攤主：拍謝，剛剛沒有聽到你說話喔，可以再說一次嗎？";
+    showSpeakResult("undetermined", "沒有偵測到有效的族語內容，請靠近麥克風再說一次。");
+    finishFlow(epoch, { keepState: true });
+    return;
+  }
+
+  const itemMentioned = mentionsSelectedItem(indigenous, item);
+
   if (turnPhase !== "ask") {
     const named = matchItemName({ answer: indigenous, translation: "", item, ethnicity: selectedDialect.ethnicity });
     if (named.ok) {
@@ -709,6 +877,7 @@ async function submitTurn(epoch) {
   }
 
   setState("transcribing", "語意判別中，請稍候");
+  setVendorBusy(true, "老闆正在思考中…", "確認中，請稍候…");
   let translation = "";
   try {
     translation = await translateAnswer(indigenous);
@@ -716,8 +885,16 @@ async function submitTurn(epoch) {
   } catch (error) {
     if (dropped(epoch)) return;
     setState("failed", "這次沒有翻譯成功");
-    showSpeakResult("undetermined", `目前無法完成判定（${error.message}），你的答案尚未被判錯。`);
+    showSpeakResult("undetermined", `目前無法完成判定（${error.message}），請稍後再試。`);
     ui.retry.hidden = false;
+    finishFlow(epoch, { keepState: true });
+    return;
+  }
+
+  if (!isMeaningfulUtterance(translation) && !itemMentioned) {
+    setState("failed", "沒有辨識出完整意思，請再說一次");
+    ui.vendorSay.textContent = "攤主：拍謝，剛剛沒聽清楚你說什麼，可以再說一次嗎？";
+    showSpeakResult("undetermined", "沒有偵測到有效語意，請再說一次。");
     finishFlow(epoch, { keepState: true });
     return;
   }
@@ -734,19 +911,24 @@ async function submitTurn(epoch) {
 
   const key = wrongKey(turnPhase, item);
   const currentWrong = wrongCounts.get(key) || 0;
+  const authoritativePrice = priceQuote(item, unlocks) || item.reveal?.base || "";
   const judged = await judgeStallUtterance({
     translation,
     itemChinese: item.chineseText,
     phase: turnPhase,
-    priceText: priceQuote(item, unlocks) || "",
+    priceText: authoritativePrice,
+    itemMentioned,
     budgetLeft: Math.max(0, BUDGET - cartTotal(catalog, cart)),
     boughtCount: cartPieceCount(cart),
     wrongCount: currentWrong,
   });
+  const historyTranslation = itemMentioned && translation && !translation.includes(item.chineseText)
+    ? `${translation}（原文指「${item.chineseText}」）`
+    : translation;
   if (dropped(epoch)) return;
   if (judged.reason !== "ok") {
     const why = judged.error ? `（${judged.error}）` : "";
-    showSpeakResult("undetermined", `目前無法完成判定${why}，你的答案尚未被判錯。`);
+    showSpeakResult("undetermined", `目前無法完成判定${why}，請稍後再試。`);
     ui.retry.hidden = false;
     finishFlow(epoch, { keepState: true });
     return;
@@ -760,7 +942,7 @@ async function submitTurn(epoch) {
     if (next) selectedItemId = next.id;
     const reply = judged.reply ? `${judged.reply}（${item.chineseText}：${quote}）` : `${item.chineseText}？${quote}`;
     ui.vendorSay.textContent = `攤主：${reply}`;
-    recordTurnHistory({ phase: turnPhase, item, inputKind, indigenous, translation, vendorReply: reply, ok: true });
+    recordTurnHistory({ phase: turnPhase, item, inputKind, indigenous, translation: historyTranslation, vendorReply: reply, ok: true });
     finishSpoken(epoch, { keepSelf: useVoice });
     return;
   }
@@ -769,7 +951,7 @@ async function submitTurn(epoch) {
     const quote = priceQuote(item, unlocks);
     const reply = judged.reply ? `${judged.reply}（${item.chineseText}：${quote}）` : `${item.chineseText}？${quote}`;
     ui.vendorSay.textContent = `攤主：${reply}`;
-    recordTurnHistory({ phase: turnPhase, item, inputKind, indigenous, translation, vendorReply: reply, ok: true });
+    recordTurnHistory({ phase: turnPhase, item, inputKind, indigenous, translation: historyTranslation, vendorReply: reply, ok: true });
     finishSpoken(epoch, { keepSelf: useVoice });
     return;
   }
@@ -790,7 +972,7 @@ async function submitTurn(epoch) {
       reply = judged.reply ? `${judged.reply} 不過${BARGAIN_REJECT}` : BARGAIN_REJECT;
     }
     ui.vendorSay.textContent = `攤主：${reply}`;
-    recordTurnHistory({ phase: turnPhase, item, inputKind, indigenous, translation, vendorReply: reply, ok: true });
+    recordTurnHistory({ phase: turnPhase, item, inputKind, indigenous, translation: historyTranslation, vendorReply: reply, ok: true });
     finishSpoken(epoch, { keepSelf: useVoice });
     return;
   }
@@ -806,7 +988,7 @@ async function submitTurn(epoch) {
     item,
     inputKind,
     indigenous,
-    translation,
+    translation: historyTranslation,
     vendorReply: judged.reply || "聽不懂，再說一次。",
     ok: false,
   });
@@ -845,6 +1027,7 @@ function showSpeakResult(state, message) {
 function finishFlow(epoch, { keepState = false } = {}) {
   if (dropped(epoch)) return;
   pending = false;
+  setVendorBusy(false);
   ui.retry.disabled = false;
   const canRecord = supportsRecording() && selectedDialect && asrStateFor(selectedDialect.ethnicity).usable;
   ui.record.disabled = !canRecord || !selectedItem();
@@ -867,6 +1050,15 @@ window.addEventListener("pagehide", () => {
 ui.checkout.addEventListener("click", () => {
   if (!cartPieceCount(cart) || pending) return;
   const outcome = judgeCheckout(catalog, cart);
+  if (outcome.code !== "win") {
+    if (ui.checkoutFeedback) {
+      ui.checkoutFeedback.hidden = false;
+      ui.checkoutFeedback.textContent = `✕ ${outcome.headline}：${outcome.detail}`;
+    }
+    ui.vendorSay.textContent = `攤主：${outcome.headline}！${outcome.detail}`;
+    return;
+  }
+  clearCheckoutFeedback();
   ui.scene.hidden = true;
   ui.report.hidden = false;
   ui.reportHeadline.textContent = outcome.headline;

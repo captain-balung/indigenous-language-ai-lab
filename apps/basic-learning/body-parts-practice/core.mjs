@@ -8,7 +8,7 @@ export const BODY_SYNONYMS = {
 
 export function normalizeAnswer(value) {
   return String(value ?? "").normalize("NFC")
-    .replace(/[‘’‛`´]/g, "'")
+    .replace(/[‘’‛`´\u02BC]/g, "'")
     .replace(/\s+/g, " ")
     .replace(/\s+([.!?。！？])/g, "$1")
     .trim();

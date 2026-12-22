@@ -323,7 +323,7 @@ ui.ethnicity.addEventListener("change", () => {
   resetQuiz();
   clearLetterCards();
   const choices = DIALECTS.filter((item) => item.ethnicity === ui.ethnicity.value);
-  ui.dialect.innerHTML = `<option value="">請選擇方言別</option>${choices.map((item) => `<option value="${item.id}">${item.name}</option>`).join("")}`;
+  ui.dialect.innerHTML = `<option value="">請選擇語言別</option>${choices.map((item) => `<option value="${item.id}">${item.name}</option>`).join("")}`;
   ui.dialect.disabled = !choices.length;
   selectedDialect = undefined;
   showStatus();
@@ -448,7 +448,7 @@ function showQuestion() {
         "aria-label",
         speechAvailable
           ? answerMode === "speech" ? "目前錄音，按一下改為打字" : "目前打字，按一下改為錄音"
-          : "此方言沒有語音辨識，使用打字"
+          : "此語言別沒有語音辨識，使用打字"
       );
     }
     speech = answerMode === "speech";
@@ -734,7 +734,7 @@ function renderResultCard(result, reveal) {
     exact: ["通過", "與教材字面一致。"],
     semantic: ["通過", "意思與教材相近。"],
     retry: ["未過", "這次和教材不相同。"],
-    unavailable: ["不計分", "這題沒有完成判定，不算答錯。"]
+    unavailable: ["不計分", "這題沒有完成判定，請稍後再試。"]
   };
   const [headline, detail] = headlines[result.type] || headlines.unavailable;
   const question = round[index];

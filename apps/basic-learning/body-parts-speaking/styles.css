@@ -22,7 +22,14 @@
 /* ── 特殊符號鍵盤：所有打字輸入共用的按鈕列（字元集同族語E樂園全站檢索） ── */
 .symbol-keyboard{display:flex;flex-wrap:wrap;gap:.35rem;margin:.1rem 0 .45rem}
 .symbol-btn{min-width:2.75rem;min-height:2.75rem;padding:.2rem .5rem;border:2px solid var(--ink);border-radius:10px;background:#fff;color:var(--ink);font:inherit;font-family:"Times New Roman",Times,serif;font-weight:900;font-size:1.3rem;line-height:1;cursor:pointer;transition:background-color .18s ease,transform .12s ease}
-.indigenous-text{font-family:"Times New Roman",Times,"PingFang TC","Microsoft JhengHei",serif}
+.indigenous-text,textarea#answer,input#answer,.heard-text,.speak-word,#question-text,[data-hint="indigenous"],#hint-indigenous{font-family:"Times New Roman",Times,"PingFang TC","Microsoft JhengHei",serif}
+.busy-status{display:inline-flex;align-items:center;gap:.55rem;margin:.6rem 0 0;padding:.5rem .85rem;border:2px solid var(--ink);border-radius:12px;background:#fff1c4;color:var(--ink);font-weight:900;font-size:.95rem;line-height:1.4}
+.busy-status[hidden]{display:none!important}
+.busy-status__spinner{width:1rem;height:1rem;border:3px solid rgba(37,49,84,.25);border-top-color:var(--ink);border-radius:50%;flex:0 0 auto;animation:busy-spin .75s linear infinite}
+@keyframes busy-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){
+  .busy-status__spinner{animation:none}
+}
 .symbol-btn:hover{background:#eef2f8}
 .symbol-btn:active{transform:scale(.92)}
 .symbol-btn:focus-visible{outline:4px solid #186bd8;outline-offset:3px}

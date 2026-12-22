@@ -5,8 +5,9 @@ import { fileURLToPath } from "node:url";
 import {
   BARGAIN_REJECT, BRIEF_PLACEHOLDER, BUDGET, FAIL, PRICE_ROLES, ROUND_SIZE,
   addToCart, buildBrief, cartPieceCount, cartQtyOf, cartTotal, catalogItem,
-  emptyCart, emptyUnlocks, formatItemList, giveFreeItem, hintForAttempts, judgeCheckout, judgeStallUtterance,
-  lineCost, matchItemName, pickRoundCatalog, pickVendorFallbackReply, priceLabel, priceQuote, removeFromCart,
+  emptyCart, emptyUnlocks, formatItemList, giveFreeItem, hintForAttempts, isMeaningfulUtterance,
+  judgeCheckout, judgeStallUtterance, lineCost, matchItemName, mentionsSelectedItem, pickRoundCatalog,
+  pickVendorFallbackReply, priceLabel, priceQuote, removeFromCart,
   rollBargain, setCartQty, settleBargain, shoppingList, unlockDetail, unlockPrice
 } from "../core.mjs";
 
@@ -57,7 +58,9 @@ assert.ok(!/盡量|最多/.test(brief.scenario + brief.mission + brief.hint));
 
 const list = shoppingList(catalog);
 assert.equal(list.length, 3);
-assert.ok(list.every((row) => row.qty === 1));
+assert.ok(list.every((row) => row.qty >= 1));
+const targetTotal = list.reduce((sum, row) => sum + lineCost(catalogItem(catalog, row.itemId), row.qty), 0);
+assert.ok(targetTotal <= BUDGET, `指定清單總額 ${targetTotal} 必須在預算 ${BUDGET} 內`);
 
 let unlocks = emptyUnlocks();
 const jinItem = catalog.find((item) => item.pricing.kind === "jin");
@@ -67,18 +70,26 @@ unlocks = unlockDetail(unlocks, jinItem.id);
 assert.ok(priceQuote(jinItem, unlocks).includes("5 個"));
 
 let cart = emptyCart();
-assert.equal(judgeCheckout(catalog, cart).code, "notFull");
+assert.equal(judgeCheckout(catalog, cart).code, "tooFew");
 
 cart = addToCart(catalog, cart, catalog[0].id, 1);
-assert.equal(judgeCheckout(catalog, cart).code, "notFull");
+assert.equal(judgeCheckout(catalog, cart).code, "tooFew");
 
-for (const item of catalog) {
-  cart = addToCart(catalog, cart, item.id, 1);
+// 剛好買到清單指定數量才過關
+let exactCart = emptyCart();
+for (const row of list) {
+  exactCart = addToCart(catalog, exactCart, row.itemId, row.qty);
 }
-assert.equal(judgeCheckout(catalog, cart).code, "win");
-assert.ok(judgeCheckout(catalog, cart).detail.includes("都買到了"));
+assert.equal(judgeCheckout(catalog, exactCart).code, "win");
+assert.ok(judgeCheckout(catalog, exactCart).detail.includes("買對了"));
 
-cart = addToCart(catalog, cart, catalog[0].id, 30);
+// 買超過指定數量但未超支 → tooMany
+const overOne = addToCart(catalog, exactCart, list[0].itemId, 1);
+assert.equal(judgeCheckout(catalog, overOne).code, "tooMany");
+assert.ok(judgeCheckout(catalog, overOne).detail.includes("買超過了"));
+
+// 總額超過預算 → overBudget
+cart = addToCart(catalog, exactCart, catalog[0].id, 30);
 assert.equal(judgeCheckout(catalog, cart).code, "overBudget");
 
 assert.equal(matchItemName({ answer: "pawli", item: { chineseText: "香蕉", indigenousText: "pawli" } }).kind, "exact");
@@ -90,7 +101,8 @@ assert.ok(catalogItem(catalog, catalog[0].id));
 assert.equal(cartQtyOf(setCartQty(catalog, emptyCart(), catalog[0].id, 2), catalog[0].id), 2);
 assert.equal(cartPieceCount(removeFromCart(addToCart(catalog, emptyCart(), catalog[0].id, 1), catalog[0].id)), 0);
 assert.ok(cartTotal(catalog, addToCart(catalog, emptyCart(), catalog[0].id, 1)) > 0);
-assert.equal(FAIL.notFull.headline, "清單還沒買齊");
+assert.equal(FAIL.tooFew.headline, "買的數量太少了");
+assert.equal(FAIL.tooMany.headline, "買超過了");
 
 // 三種角色照販賣單位各買一份（1 個／3 個一組／1 斤＝約 5 個），總價必須能過關。
 const pricedSum = PRICE_ROLES.reduce((sum, role) => {
@@ -121,7 +133,9 @@ assert.equal(cartQtyOf(paidAndGift, catalog[0].id), 2);
 assert.equal(cartTotal(catalog, paidAndGift), cartTotal(catalog, addToCart(catalog, emptyCart(), catalog[0].id, 1)));
 
 let onlyGifts = emptyCart();
-for (const item of catalog) onlyGifts = giveFreeItem(catalog, onlyGifts, item.id);
+for (const row of list) {
+  for (let i = 0; i < row.qty; i += 1) onlyGifts = giveFreeItem(catalog, onlyGifts, row.itemId);
+}
 assert.equal(cartTotal(catalog, onlyGifts), 0);
 assert.equal(judgeCheckout(catalog, onlyGifts).code, "win");
 
@@ -129,9 +143,31 @@ const deal = { id: "deal" };
 assert.deepEqual(settleBargain(deal, () => 0.9), { outcome: "extra", fresh: true });
 assert.deepEqual(settleBargain(deal, () => 0), { outcome: "extra", fresh: false });
 
-assert.equal(priceLabel({ ...catalog[0], bargain: "off" }, emptyUnlocks()), "價錢未問，已八折");
+assert.equal(priceLabel({ ...catalog[0], bargain: "off" }, emptyUnlocks()), "點我問價，已八折");
 const asked = unlockPrice(emptyUnlocks(), catalog[0].id);
 assert.match(priceLabel({ ...catalog[0], bargain: "off" }, asked), /八折/);
+
+// 擋掉空白／純標點辨識結果（例如錄音空白回傳 "."）
+assert.equal(isMeaningfulUtterance(""), false);
+assert.equal(isMeaningfulUtterance("."), false);
+assert.equal(isMeaningfulUtterance("  ...？！ "), false);
+assert.equal(isMeaningfulUtterance("Pina saw ku aca?"), true);
+assert.equal(isMeaningfulUtterance("多少錢"), true);
+
+// 秀姑巒阿美語過貓 pahko^ / pahku 近似拼寫辨識
+assert.equal(mentionsSelectedItem("Pina saw ku aca nina pahku?", { indigenousText: "pahko^", chineseText: "過貓" }), true);
+assert.equal(mentionsSelectedItem("Pina ku aca no wirok?", { indigenousText: "karoʼ/wirok", chineseText: "柚子" }), true);
+assert.equal(mentionsSelectedItem("Pina ku aca no lopas?", { indigenousText: "pahko^", chineseText: "過貓" }), false);
+
+// 純標點譯文絕不送進 LLM
+let dotCalled = false;
+const dotRes = await judgeStallUtterance({
+  translation: ".",
+  itemChinese: "桃子",
+  complete: async () => { dotCalled = true; return "{}"; }
+});
+assert.equal(dotRes.reason, "empty");
+assert.equal(dotCalled, false);
 
 const judge = (intent) => judgeStallUtterance({
   translation: "這句話",
@@ -183,7 +219,12 @@ assert.ok(page.includes("市場小幫手"));
 assert.ok(page.includes("情境應用 · MISSION 02"));
 assert.ok(page.includes('class="task-brief"') && page.includes("怎麼玩"));
 assert.ok(page.includes('id="input-mode-toggle"') && page.includes('id="input-type"') && page.includes('id="input-voice"'));
-assert.ok(page.includes('id="history-panel"') && page.includes('id="history-list"'), "要有過去對話與輸入紀錄面板");
+assert.ok(page.includes('id="history-panel"') && page.includes('id="history-list"') && page.includes('id="history-toggle"'), "要有可開啟／關閉的對話與輸入紀錄面板");
+assert.ok(page.includes("聽商品名稱發音"), "發音鈕應改為「聽商品名稱發音」");
+assert.ok(appCode.includes("點我問價"), "未問價貨卡應顯示「點我問價」");
+assert.ok(page.includes('id="vendor-thinking"') && page.includes('id="submit-busy"'), "要有老闆思考與送出處理中動畫");
+assert.ok(page.includes('id="basket-dropzone"') && page.includes("assets/basket.png") && page.includes('id="checkout-feedback"'), "要有 AI 菜籃圖拖曳區與送出回饋");
+assert.ok(fs.existsSync(path.join(root, "apps/scenario-practice/market-helper/assets/basket.png")), "AI 菜籃圖檔必須存在");
 assert.ok(page.includes('id="stuck-hint"') && page.includes('id="stuck-hint-answer"') && page.includes('id="force-quote"'), "要有答錯提示與防卡死鈕");
 assert.ok(page.includes('id="listen-self"') && appCode.includes("再錄一次"), "要有聽自己錄音與再錄一次");
 assert.ok(/\.my-turn textarea[\s\S]*?Times New Roman/.test(styles), "輸入框必須指定 Times New Roman");
@@ -193,7 +234,7 @@ assert.ok(!page.includes("再買最多顆"));
 assert.ok(appCode.includes("wireInputMode"));
 assert.ok(/state === "recorded"[\s\S]*?runFlow\(\)/.test(appCode), "語音停錄後必須自動送出");
 assert.ok(appCode.includes("function dropped(epoch)"), "換局之後不能把舊的判定寫進來");
-assert.ok(/epoch === runEpoch\) setState\("slow"\)/.test(appCode), "慢提示不能寫到下一局");
+assert.ok(/epoch === runEpoch\) \{ setState\("slow"\)/.test(appCode), "慢提示不能寫到下一局");
 assert.ok(/mode\(\) === "voice"[\s\S]*?ui\.submit\.hidden = true/.test(appCode), "語音模式必須隱藏送出鈕");
 assert.ok(appCode.includes("buildBrief"));
 assert.ok(appCode.includes("judgeCheckout"));

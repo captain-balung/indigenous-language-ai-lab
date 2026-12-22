@@ -119,7 +119,7 @@ async function verifyServices() {
 ui.ethnicity.addEventListener("change", () => {
   resetQuiz();
   const choices = DIALECTS.filter((d) => d.ethnicity === ui.ethnicity.value);
-  ui.dialect.innerHTML = `<option value="">請選擇方言別</option>${choices.map((d) => `<option value="${d.id}">${d.name}</option>`).join("")}`;
+  ui.dialect.innerHTML = `<option value="">請選擇語言別</option>${choices.map((d) => `<option value="${d.id}">${d.name}</option>`).join("")}`;
   ui.dialect.disabled = !choices.length;
   updateModelNote();
   updateStart();
@@ -177,7 +177,7 @@ function updateModelNote() {
   const ethnicity = ui.ethnicity.value;
   if (!ethnicity) { ui.modelNote.textContent = ""; return; }
   const { model, usable, reason } = asrStateFor(ethnicity);
-  const dialectName = selectedDialect?.name || "所選方言";
+  const dialectName = selectedDialect?.name || "所選語言別";
   ui.modelNote.textContent = usable
     ? `${dialectName}將使用「${ethnicity}」族級模型 ${model} 進行辨識。`
     : `${ethnicity}目前無法使用語音辨識：${reason}。可改用看圖練習。`;
@@ -415,7 +415,7 @@ const runFlow = createSingleFlight(async () => {
     clearTimeout(slowHint);
     if (current !== attempt) { finishFlow(); return; }
     setState("failed", "這次沒有辨識成功");
-    showResult("unavailable", `目前無法辨識（${error.message}），你的答案尚未被判錯。錄音仍保留，可以直接重試判定，或重新錄音。`);
+    showResult("unavailable", `目前無法辨識（${error.message}）。錄音仍保留，可以直接重試判定，或重新錄音。`);
     ui.retry.hidden = false;
     finishFlow();
     return;
@@ -467,7 +467,7 @@ async function transcribe(wav, ethnicity) {
 }
 
 async function translateToZh(text, srcLang) {
-  if (!translationCodes.has(srcLang)) throw new Error("此方言目前沒有翻譯代碼");
+  if (!translationCodes.has(srcLang)) throw new Error("此語言別目前沒有翻譯代碼");
   const controller = new AbortController();
   const abortTimer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
@@ -502,7 +502,7 @@ function renderResult(result, heard) {
     word: ["單字正確！", "關鍵字有念對。教材完整句在下方，想練整句可以重新錄音，也可以先跳下一題。"],
     // 不斷言使用者念錯：只陳述系統聽到什麼、與教材不同
     retry: ["再試一次", "系統聽到的內容與本題不相符。可能是念法不同，也可能是辨識偏差，不代表你念錯；重新錄音再試一次，或直接跳下一題。"],
-    unavailable: ["目前無法完成判定", "你的答案尚未被判錯，錄音仍保留。"]
+    unavailable: ["目前無法完成判定", "錄音仍保留，請稍後再試。"]
   };
   const [title, detail] = messages[result.type];
   const rows = [

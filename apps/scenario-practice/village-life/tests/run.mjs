@@ -4,14 +4,13 @@ import path from "node:path";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
-  THEME_ORDER, addToBasket, buildExchanges, buildPlaylist, chineseKey, dialogueTheme, indigenousKey,
-  isPersonalTurn, judgedCount, judgeBasket, judgeQuestLine, judgeQuestPick, judgeQuestPrompt,
-  judgeReply, mineCount, openingSpeaker, questIsBorrowQuest, questIsComplete,
-  questPeopleLabel, questLineFor, questOptionLocked, questOptions, questPack, questProgress,
-  questResultDetail, questResultHeadline, questSceneOptions, questTipsText,
-  questWrongPersonLine, respondableRoles,
-  resultDetail, resultHeadline,
-  tally, tallyLabel, targetLabel, themeOf
+  THEME_ORDER, addToBasket, buildExchanges, buildPlaylist, chineseKey, dialogueTheme, evaluateBasket,
+  indigenousKey, isNoClueReply, isPersonalTurn, judgedCount, judgeBasket, judgeQuestLine, judgeQuestPick,
+  judgeQuestPrompt, judgeReply, mineCount, openingSpeaker, questGoalUnlocked, questIsBorrowQuest,
+  questIsComplete, questPeopleLabel, questLineFor, questOptionLocked, questOptions, questPack,
+  questProgress, questPromptText, questResultDetail, questResultHeadline, questSceneOptions,
+  questShouldPlayAskSound, questTargetDisplayName, questTipsText, questWrongPersonLine, respondableRoles,
+  resultDetail, resultHeadline, tally, tallyLabel, targetLabel, themeOf
 } from "../core.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
@@ -79,7 +78,7 @@ assert.ok(page.includes('id="record-note"'));
 assert.ok(page.includes('id="input-mode-toggle"') && page.includes('id="input-type"') && page.includes('id="input-voice"'));
 assert.ok(appCode.includes("wireInputMode"));
 assert.ok(appCode.includes("ui.zh.textContent = exchange.chineseText"), "對話要顯示中文台詞");
-assert.ok(appCode.includes("ui.indigenous.textContent = exchange.indigenousText"), "對話要顯示族語台詞");
+assert.ok(appCode.includes("ui.indigenous.textContent = formatGlottalDisplay(exchange.indigenousText)"), "對話要顯示經喉塞音正規化的族語台詞");
 assert.ok(appCode.includes("ui.myTurn.hidden = true"), "對話不得出現換你說輸入區");
 assert.ok(!appCode.includes("turnHint"), "對話不再提示要說什麼");
 assert.ok(!appCode.includes("runExchange"), "對話不再送出判定");
@@ -140,8 +139,9 @@ assert.ok(
 const wideBlock = stageStyle.match(/@media\(min-width:1201px\)\{[\s\S]*?\n\}/);
 assert.ok(wideBlock, "要能找到寬螢幕的版面設定");
 assert.ok(
-  /\.scene-body--quest\{[^}]*grid-template-columns:minmax\(0,1fr\) minmax\(300px,380px\)/.test(wideBlock[0]),
-  "寬螢幕任務版面要是左場景、右任務卡與輸入區兩欄"
+  /\.scene-body--quest\{[^}]*grid-template-columns:minmax\(0,1fr\) minmax\(320px,400px\)/.test(wideBlock[0])
+    && /\.scene-body--quest \.quest-scene\{[^}]*100dvh/.test(wideBlock[0]),
+  "寬螢幕任務版面要是左場景（依視窗高度自適應）、右任務卡與輸入區兩欄"
 );
 assert.ok(
   /\.scene-body--quest \.quest-stage\{[^}]*grid-column:1/.test(wideBlock[0]),
@@ -160,7 +160,7 @@ assert.ok(
   "1200px 以下要單欄，否則場景會被擠得很小"
 );
 assert.ok(
-  /@media\(min-width:1201px\)\{[\s\S]*\.scene-body--solo\{[^}]*minmax\(720px,1000px\)/.test(stageStyle)
+  /@media\(min-width:1201px\)\{[\s\S]*\.scene-body--solo\{[^}]*minmax\(720px,/.test(stageStyle)
     && /@media\(min-width:1201px\)\{[\s\S]*\.scene-body--solo \.stage__bg\{[^}]*min-width:720px/.test(stageStyle),
   "字幕疊在圖上時 STEP 2 場景最窄 720px"
 );
@@ -276,7 +276,7 @@ assert.equal(dataset.recordCount, 42 * (9 + 8 + 7));
 
 const EXPECTED_ROLES = {
   lesson: ["同學", "主角"],
-  find: ["同學", "媽媽"],
+  find: ["主角", "媽媽"],
   outside: ["主角", "哥哥", "媽媽"]
 };
 
@@ -994,8 +994,8 @@ assert.ok(
   "還沒問到人前要藏起選項、購物籃與鎖住的東西"
 );
 assert.ok(
-  /if \(!\(questState\?\.learned \?\? \[\]\)\.length\) \{\n\s*playJudgeSound\(false\);\n\s*return;\n\s*\}/.test(appCode),
-  "click 關要先問到人才能開門；太早點要播 wrong，不能直接跳過提問"
+  /if \(!\(questState\?\.learned \?\? \[\]\)\.length\) \{\n\s*playJudgeSound\(false\);\n\s*showQuestFeedback\(false,[\s\S]*?return;\n\s*\}/.test(appCode),
+  "click 關要先問到人才能開門；太早點要播 wrong 與視覺提示，不能直接跳過提問"
 );
 // 購物清單折疊（官方 #buying-list-btn）
 assert.ok(
@@ -1088,26 +1088,28 @@ assert.ok(page.includes('id="quest-right-sound"') && page.includes('id="quest-wr
 // 這三項的行為在 app 的新流程宣告
 assert.ok(appCode.includes("showQuestComplete"), "過關先出「完成任務」鈕，學者自己按了才彈窗");
 assert.ok(appCode.includes("questState.failures") , "答錯要累計次數，滿 3 次出現自動說");
-assert.ok(appCode.includes("playJudgeSound(ok)"), "確定鍵判定要播對／錯音效");
-// 所有有判定的互動都要有官方 right／wrong；純選取（挑名牌、放進籃子）不算判定。
+assert.ok(appCode.includes("playJudgeSound(outcome.ok)"), "確定鍵判定要播對／錯音效");
+// 所有有判定的互動都要有官方 right／wrong 與視覺回饋；先問線索再解謎的關卡不對提問播答對音效。
 {
   const placeCardFn = appCode.match(/function placeNameCard\(targetId, cardId\) \{[\s\S]*?\n\}/)?.[0] ?? "";
   assert.ok(
-    placeCardFn.includes("playJudgeSound(false)") && placeCardFn.includes("playJudgeSound(true)"),
-    "拉名牌放對／放錯都要有對錯音效"
+    placeCardFn.includes("playJudgeSound(false)") && placeCardFn.includes("playJudgeSound(true)")
+      && placeCardFn.includes("showQuestFeedback"),
+    "拉名牌放對／放錯都要有對錯音效與畫面提醒"
   );
   const clickFn = appCode.match(/function handleQuestClick\(\) \{[\s\S]*?\n\}/)?.[0] ?? "";
   assert.ok(
-    clickFn.includes("playJudgeSound(false)") && clickFn.includes("playJudgeSound(true)"),
-    "點門成功／還沒問人就點都要有對錯音效"
+    clickFn.includes("playJudgeSound(false)") && clickFn.includes("playJudgeSound(true)")
+      && clickFn.includes("showQuestFeedback"),
+    "點門成功／還沒問人就點都要有對錯音效與畫面提醒"
   );
-  const runLineFn = appCode.slice(appCode.indexOf("const runQuestLine = createSingleFlight"), appCode.indexOf("// 同學的回應要同時給族語與中文"));
+  const runLineFn = appCode.slice(appCode.indexOf("const runQuestLine = createSingleFlight"), appCode.indexOf("function renderLearnedReplies"));
   assert.ok(
-    runLineFn.includes("playJudgeSound(true)")
+    runLineFn.includes("questShouldPlayAskSound(quest)")
       && runLineFn.includes("playJudgeSound(false)")
       && runLineFn.includes("scheduleQuestVoice(() => playQuestReply(line))")
       && runLineFn.includes("scheduleQuestVoice(() => playQuestClip(rebound.audioUrl))"),
-    "回答句子要先播對錯音效，再播回應或 rebound"
+    "提問找線索關卡不誤播答對音效；失敗要播 wrong 與 rebound"
   );
   const refusalFn = appCode.match(/function showBorrowRefusal\(targetId\) \{[\s\S]*?\n\}/)?.[0] ?? "";
   assert.ok(
@@ -1115,6 +1117,43 @@ assert.ok(appCode.includes("playJudgeSound(ok)"), "確定鍵判定要播對／�
     "借東西問錯人要先播 wrong，再播對方拒絕"
   );
 }
+
+// ── 新增回饋功能驗證 ────────────────────────────────────────
+// 1. 週末出門頭像與場景高光一致（主角 1-1.png → boy-2.png；哥哥 1-2.png → boy-1.png）
+{
+  const shard2 = JSON.parse(read("data/hordequest/dialects/2.json"));
+  const outside = shard2.themes.find((t) => t.key === "outside");
+  assert.ok(outside.turns[0].backgroundUrl.endsWith("/1-1.png") && outside.turns[0].imageUrl.endsWith("/boy-2.png"), "週末出門第1句頭像須對應1-1高光人物");
+  assert.ok(outside.turns[1].backgroundUrl.endsWith("/1-2.png") && outside.turns[1].imageUrl.endsWith("/boy-1.png"), "週末出門第2句頭像須對應1-2高光人物");
+  // 2. 婚禮角色名稱與 Q3 任務文字
+  const findPack = questPack(shard2, "find");
+  assert.equal(questTargetDisplayName("target-1", findPack.quests[0]), "媽媽");
+  assert.equal(questTargetDisplayName("target-2", findPack.quests[0]), "哥哥");
+  assert.equal(questTargetDisplayName("target-3", findPack.quests[0]), "爸爸");
+  assert.equal(questTargetDisplayName("target-1", findPack.quests[2]), "弟弟");
+  assert.equal(questTargetDisplayName("target-2", findPack.quests[2]), "主角");
+  assert.equal(questTargetDisplayName("target-3", findPack.quests[2]), "媽媽");
+  assert.equal(questPromptText(findPack.quests[2]), "爸爸在點聘禮的數量，沒有看到檳榔，被放去哪裡了呢?");
+  // 3. Q2 月桃葉未問到解鎖者前不顯示購物籃；回答「我也不知道」標記為無線索
+  const q2 = findPack.quests[1];
+  assert.equal(questGoalUnlocked(q2, { learned: ["target-1"] }), false, "只問到說不知道的人時不可先跳出購物籃");
+  assert.equal(questGoalUnlocked(q2, { learned: ["target-1", "target-3"] }), true, "問到有多的月桃的人後才解鎖購物籃");
+  assert.equal(isNoClueReply("我也不知道。"), true);
+  assert.equal(questShouldPlayAskSound(q2), false, "先問線索再放籃子的關卡提問不播答對音效");
+  // 4. Q3 只選一個檳榔按確定要給數量不足提示
+  const q3 = findPack.quests[2];
+  const oneBetel = evaluateBasket(q3, ["pinang-1"]);
+  assert.equal(oneBetel.ok, false);
+  assert.equal(oneBetel.message, "檳榔數量不對，還有沒找到的檳榔？問問其他人在哪裡呢？");
+  assert.equal(evaluateBasket(q3, ["pinang-1", "pinang-4"]).ok, true);
+}
+// 5. 介面契約：中文開關、提示打散、處理中狀態、可收合紀錄、視覺回饋與 Q4 提示
+assert.ok(appCode.includes("data-zh-toggle") && appCode.includes("quest-reply__zh\" hidden"), "回答預設隱藏中文並附中字開關");
+assert.ok(appCode.includes("shuffledOptions(quest.hintWords"), "提示拼音詞必須打散");
+assert.ok(page.includes('id="submit-busy"') && page.includes('id="quest-feedback"') && page.includes('id="quest-nudge"'), "要有送出處理中、視覺回饋與情境提示");
+assert.ok(page.includes('id="quest-history-panel"') && page.includes('id="quest-history-toggle"'), "要有可開啟／關閉的對話與輸入紀錄");
+assert.ok(appCode.includes("點點看畫面，哥哥會藏在哪裡呢？"), "婚禮第 4 關三人問完要顯示提示");
+assert.ok(appCode.includes("再問問其他人"), "回答不知道時要提示再問問其他人");
 assert.ok(page.includes('id="start-quest"'), "任務結果區保留接著玩任務鈕");
 assert.ok(page.includes('id="quest-layers"'), "圖層與可點區要有一個容器");
 assert.ok(page.includes('id="quest-goal"'), "要有目標面板（選項清單、購物籃、結語）");

@@ -22,14 +22,14 @@
       <aside class="task-brief" aria-label="怎麼玩">
         <p class="task-brief__lead">走進開學、婚禮、出遊三個生活場景，先聽對話再玩任務。</p>
         <ol>
-          <li>選擇語言別、方言別與場景。</li>
+          <li>選擇族別、語言別與場景。</li>
           <li>聽生活對話：按「下一步」繼續下一句。</li>
           <li>聽完後可玩任務關卡。</li>
         </ol>
       </aside>
       <div class="select-grid">
-        <label>語言別<select id="ethnicity"><option value="">請選擇語言別</option></select></label>
-        <label>方言別<select id="dialect" disabled><option value="">請先選擇語言別</option></select></label>
+        <label>族別<select id="ethnicity"><option value="">請選擇族別</option></select></label>
+        <label>語言別<select id="dialect" disabled><option value="">請先選擇族別</option></select></label>
       </div>
 
       <fieldset class="themes">
@@ -60,7 +60,7 @@
               <img id="scene-avatar" class="dialogue__avatar" alt="" aria-hidden="true">
               <div class="dialogue__say">
                 <span class="prompt" id="turn-speaker">對方說話</span>
-                <p id="partner-text" class="dialogue__ab"></p>
+                <p id="partner-text" class="dialogue__ab indigenous-text"></p>
                 <p id="scene-title" class="dialogue__zh"></p>
               </div>
               <div class="dialogue__controls">
@@ -77,7 +77,7 @@
             </div>
             <div id="input-type" hidden>
               <label for="answer">族語回應</label>
-              <textarea id="answer" autocomplete="off" spellcheck="false"></textarea>
+              <textarea id="answer" class="indigenous-text" autocomplete="off" spellcheck="false"></textarea>
             </div>
             <div id="input-voice">
               <div class="recorder">
@@ -96,6 +96,10 @@
             <div class="submit-row">
               <button id="submit" class="primary" disabled>送出這句</button>
               <button id="retry" type="button" hidden>重試判定</button>
+            </div>
+            <div id="submit-busy" class="busy-status" role="status" aria-live="polite" hidden>
+              <span class="busy-status__spinner" aria-hidden="true"></span>
+              <span id="submit-busy-text">確認中，請稍候…</span>
             </div>
         </div>
 
@@ -129,8 +133,8 @@
         <button id="quest-hint" type="button" aria-controls="quest-hint-box" aria-expanded="false">看提示</button>
       </div>
       <div id="quest-hint-box" class="hint-box" hidden>
-        <p>這關可能用到的詞（沒有順序）：</p>
-        <ul id="quest-hint-words"></ul>
+        <p>這關可能用到的詞（已打散，沒有順序）：</p>
+        <ul id="quest-hint-words" class="indigenous-text"></ul>
         <div class="hint-box__audio">
           <button id="quest-replay" type="button">聽正確說法</button>
           <span id="quest-audio-state" class="audio-state" data-state="idle" aria-live="polite">按一下聽正確說法</span>
@@ -147,13 +151,18 @@
           </div>
         </div>
         <div id="quest-side" class="quest-side">
+          <div id="quest-feedback" class="quest-feedback" role="status" aria-live="assertive" hidden>
+            <span id="quest-feedback-mark" class="quest-feedback__mark" aria-hidden="true">○</span>
+            <span id="quest-feedback-text" class="quest-feedback__text"></span>
+          </div>
           <!-- 任務卡：寬螢幕在右欄最上方（輸入區上面），窄螢幕接在場景後面。 -->
           <div class="dialogue quest-board">
             <div class="dialogue__say">
               <span class="prompt" id="quest-speaker">任務</span>
               <p id="quest-text" class="dialogue__zh">任務說明</p>
               <p id="quest-tips" class="quest-tips" hidden></p>
-              <p id="quest-reply" class="dialogue__ab"></p>
+              <p id="quest-reply" class="dialogue__ab indigenous-text"></p>
+              <p id="quest-nudge" class="quest-nudge" role="status" aria-live="polite" hidden></p>
             </div>
             <audio id="quest-audio"></audio>
             <!-- 判定的對錯音效照舊站（官方 <audio id="right-sound"/#wrong-sound">，熱連結） -->
@@ -174,6 +183,13 @@
           <button id="quest-autoask" class="primary quest-autoask" type="button" hidden>自動說一次這句</button>
           <!-- 過關時出現在右欄下方的「完成任務」鈕：學者自己按了才開「任務完成！」彈窗 -->
           <button id="quest-complete" class="quest-complete" type="button" hidden>完成任務</button>
+          <section id="quest-history-panel" class="quest-history" aria-labelledby="quest-history-title">
+            <div class="quest-history__head">
+              <h3 id="quest-history-title">對話與輸入紀錄</h3>
+              <button id="quest-history-toggle" type="button" class="quest-history__toggle" aria-expanded="false" aria-controls="quest-history-list">開啟</button>
+            </div>
+            <ul id="quest-history-list" class="quest-history__list" hidden></ul>
+          </section>
         </div>
       </div>
     </section>

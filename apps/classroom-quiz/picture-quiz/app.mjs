@@ -163,7 +163,7 @@ ui.ethnicity.addEventListener("change", () => {
   pool = [];
   clearBoard();
   const choices = DIALECTS.filter((item) => item.ethnicity === ui.ethnicity.value);
-  ui.dialect.innerHTML = `<option value="">請選擇方言別</option>${choices.map((item) => `<option value="${item.id}">${item.name}</option>`).join("")}`;
+  ui.dialect.innerHTML = `<option value="">請選擇語言別</option>${choices.map((item) => `<option value="${item.id}">${item.name}</option>`).join("")}`;
   ui.dialect.disabled = !choices.length;
   updateModelNote();
   updateStart();
@@ -188,7 +188,7 @@ async function loadPool() {
     const junior = await response.json();
     if (selectedDialect !== dialect) return;
     pool = pictureTalkRecords(junior, {}).beginner.filter((item) => item.imageUrls.length > 1);
-    ui.api.textContent = pool.length ? `● 已載入 ${pool.length} 題看圖說話` : "△ 這個方言目前沒有多圖題";
+    ui.api.textContent = pool.length ? `● 已載入 ${pool.length} 題看圖說話` : "△ 這個語言別目前沒有多圖題";
     ui.api.dataset.state = pool.length ? "ok" : "fallback";
   } catch (error) {
     if (selectedDialect !== dialect) return;
@@ -324,7 +324,7 @@ const runFlow = createSingleFlight(async () => {
       clearTimeout(slowHint);
       if (current !== attempt) return;
       setState("failed", "這次沒有辨識成功");
-      showUnavailable(`目前無法辨識（${error.message}），你的答案尚未被判錯。`);
+      showUnavailable(`目前無法辨識（${error.message}），請再試一次。`);
       return;
     }
     clearTimeout(slowHint);
@@ -361,7 +361,7 @@ const runFlow = createSingleFlight(async () => {
       type = matched ? "semantic" : "retry";
     } catch (error) {
       if (current !== attempt) return;
-      showUnavailable(`目前無法完成判定（${error.message}），你的答案尚未被判錯。`);
+      showUnavailable(`目前無法完成判定（${error.message}），請再試一次。`);
       return;
     }
   }
@@ -414,7 +414,7 @@ function showUnavailable(text) {
 }
 
 async function translateAnswer(text) {
-  if (!translationCodes.has(selectedDialect.code)) throw new Error("此方言目前沒有翻譯代碼");
+  if (!translationCodes.has(selectedDialect.code)) throw new Error("此語言別目前沒有翻譯代碼");
   return translateToZh(text, selectedDialect.code);
 }
 
