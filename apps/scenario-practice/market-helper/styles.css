@@ -558,51 +558,12 @@
   margin-top: 0.65rem;
 }
 
-.history-panel {
-  margin-top: 1.1rem;
-  padding: 0.85rem 1rem;
-  border: 3px solid var(--ink);
-  border-radius: 18px;
-  background: rgba(255, 255, 255, 0.92);
-}
-
-.history-panel__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
-
-.history-panel h3 {
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 900;
-}
-
-.history-toggle {
-  min-height: 34px;
-  padding: 0.2rem 0.75rem;
-  border: 2px solid var(--ink);
-  border-radius: 999px;
-  background: #eef5ff;
-  color: var(--ink);
-  font-size: 0.85rem;
-  font-weight: 900;
-  box-shadow: 0 2px 0 var(--ink);
-}
-
 .history-list {
   list-style: none;
-  margin: 0.65rem 0 0;
+  margin: 0;
   padding: 0;
   display: grid;
   gap: 0.55rem;
-  max-height: 260px;
-  overflow-y: auto;
-}
-
-.history-list[hidden] {
-  display: none;
 }
 
 /* 攤主正在思考跑動動畫 */

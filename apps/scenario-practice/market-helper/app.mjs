@@ -35,7 +35,8 @@ const ui = {
   result: $("#result"),
   stuckHint: $("#stuck-hint"), stuckHintText: $("#stuck-hint-text"),
   stuckHintAnswer: $("#stuck-hint-answer"), forceQuote: $("#force-quote"),
-  historyToggle: $("#history-toggle"), historyList: $("#history-list"),
+  historyPanel: $("#history-panel"), historyToggle: $("#history-toggle"),
+  historyClose: $("#history-close"), historyCount: $("#history-count"), historyList: $("#history-list"),
   cartPanel: $("#cart-panel"), targetChecklist: $("#target-checklist"),
   basketDropzone: $("#basket-dropzone"), basketItems: $("#basket-items"), basketDropHint: $("#basket-drop-hint"),
   cartList: $("#cart-list"), checkoutFeedback: $("#checkout-feedback"), cartTotal: $("#cart-total"), checkout: $("#checkout"),
@@ -87,6 +88,14 @@ function clearCheckoutFeedback() {
   if (!ui.checkoutFeedback) return;
   ui.checkoutFeedback.hidden = true;
   ui.checkoutFeedback.textContent = "";
+}
+
+function setHistoryOpen(open, { returnFocus = false } = {}) {
+  if (!ui.historyPanel || !ui.historyToggle) return;
+  const next = Boolean(open);
+  ui.historyPanel.hidden = !next;
+  ui.historyToggle.setAttribute("aria-expanded", String(next));
+  if (!next && returnFocus) ui.historyToggle.focus({ preventScroll: true });
 }
 
 function setState(key, override) {
@@ -279,6 +288,10 @@ function renderStuckHint() {
 }
 
 function renderHistory() {
+  if (ui.historyCount) {
+    ui.historyCount.textContent = String(history.length);
+    ui.historyCount.hidden = history.length === 0;
+  }
   if (!history.length) {
     ui.historyList.innerHTML = "<li class=\"history-empty\">還沒有輸入紀錄，選好貨品試著問價或購買吧。</li>";
     return;
@@ -328,6 +341,7 @@ function dealRound() {
   ui.result.hidden = true;
   ui.retry.hidden = true;
   setVendorBusy(false);
+  setHistoryOpen(false);
   clearCheckoutFeedback();
   applyBrief(buildBrief(catalog));
   ui.vendorSay.textContent = "您好，請問想看哪一種？";
@@ -422,6 +436,7 @@ ui.start.addEventListener("click", () => {
 function backToSetup() {
   runEpoch += 1;
   pending = false;
+  setHistoryOpen(false);
   ui.scene.hidden = true;
   ui.report.hidden = true;
   ui.setup.hidden = false;
@@ -555,11 +570,24 @@ ui.basketDropzone?.addEventListener("drop", (event) => {
 });
 
 ui.historyToggle?.addEventListener("click", () => {
-  if (!ui.historyList) return;
-  const opening = ui.historyList.hidden;
-  ui.historyList.hidden = !opening;
-  ui.historyToggle.textContent = opening ? "關閉" : "開啟";
-  ui.historyToggle.setAttribute("aria-expanded", String(opening));
+  setHistoryOpen(ui.historyPanel?.hidden);
+});
+
+ui.historyClose?.addEventListener("click", () => {
+  setHistoryOpen(false, { returnFocus: true });
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && ui.historyPanel && !ui.historyPanel.hidden) {
+    setHistoryOpen(false, { returnFocus: true });
+  }
+});
+
+document.addEventListener("pointerdown", (event) => {
+  if (!ui.historyPanel || ui.historyPanel.hidden) return;
+  if (!ui.historyPanel.contains(event.target) && !ui.historyToggle?.contains(event.target)) {
+    setHistoryOpen(false);
+  }
 });
 
 function updateSpeakPanel() {

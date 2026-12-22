@@ -27,8 +27,20 @@
 .busy-status[hidden]{display:none!important}
 .busy-status__spinner{width:1rem;height:1rem;border:3px solid rgba(37,49,84,.25);border-top-color:var(--ink);border-radius:50%;flex:0 0 auto;animation:busy-spin .75s linear infinite}
 @keyframes busy-spin{to{transform:rotate(360deg)}}
+/* ── 共用右側浮動紀錄抽屜（不佔文檔高度、無黑底遮罩、零版面位移） ── */
+.history-trigger{display:inline-flex;align-items:center;gap:.45rem;min-height:44px;padding:.4rem .85rem;border:3px solid var(--ink);border-radius:13px;background:#eef5ff;color:var(--ink);font-weight:900;font-size:.95rem;box-shadow:0 4px 0 var(--ink);cursor:pointer;white-space:nowrap}
+.history-trigger[aria-expanded="true"]{background:#dceaff}
+.history-trigger__badge{display:inline-grid;place-items:center;min-width:1.45rem;height:1.45rem;padding:0 .35rem;border:2px solid var(--ink);border-radius:999px;background:var(--coral);color:#fff;font-size:.78rem;font-weight:900;line-height:1}
+.history-trigger__badge[hidden]{display:none!important}
+.history-drawer{position:fixed;top:0;right:0;bottom:0;z-index:40;display:flex;flex-direction:column;width:min(400px,92vw);height:100dvh;padding:1rem;background:var(--paper,#fffdf5);border-left:3px solid var(--ink);box-shadow:-10px 0 28px rgba(37,49,84,.18);animation:history-drawer-in .18s ease-out}
+.history-drawer[hidden]{display:none!important}
+.history-drawer__head{display:flex;align-items:center;justify-content:space-between;gap:.6rem;padding-bottom:.75rem;border-bottom:2px dashed rgba(37,49,84,.3);flex:0 0 auto}
+.history-drawer__head h3{margin:0;font-size:1.1rem;font-weight:900}
+.history-drawer__close{min-width:44px;min-height:44px;padding:.25rem .75rem;border:2px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink);font-size:.95rem;font-weight:900;box-shadow:0 2px 0 var(--ink);cursor:pointer}
+.history-drawer__body{flex:1 1 auto;min-height:0;overflow-y:auto;margin-top:.75rem;padding-right:.2rem}
+@keyframes history-drawer-in{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion: reduce){
-  .busy-status__spinner{animation:none}
+  .busy-status__spinner,.history-drawer{animation:none}
 }
 .symbol-btn:hover{background:#eef2f8}
 .symbol-btn:active{transform:scale(.92)}

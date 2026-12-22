@@ -51,6 +51,9 @@
           <span class="budget-meter__track"><span id="budget-fill" class="budget-meter__fill" style="width:0%"></span></span>
           <span id="budget-text" class="budget-meter__text">0 / 100 元</span>
         </div>
+        <button id="history-toggle" type="button" class="history-trigger" aria-expanded="false" aria-controls="history-panel">
+          <span>對話紀錄</span><span id="history-count" class="history-trigger__badge" hidden>0</span>
+        </button>
       </div>
 
       <details class="brief" open>
@@ -82,14 +85,6 @@
               <button id="to-buy" type="button" class="primary" hidden>去購買 →</button>
               <button id="to-ask" type="button" hidden>← 再問價</button>
             </div>
-
-            <section id="history-panel" class="history-panel" aria-labelledby="history-title">
-              <div class="history-panel__head">
-                <h3 id="history-title">對話與輸入紀錄</h3>
-                <button id="history-toggle" type="button" class="history-toggle" aria-expanded="false" aria-controls="history-list">開啟</button>
-              </div>
-              <ul id="history-list" class="history-list" hidden></ul>
-            </section>
           </div>
         </div>
 
@@ -170,6 +165,15 @@
           </div>
         </div>
       </div>
+      <aside id="history-panel" class="history-drawer" role="region" aria-labelledby="history-title" hidden>
+        <div class="history-drawer__head">
+          <h3 id="history-title">對話與輸入紀錄</h3>
+          <button id="history-close" type="button" class="history-drawer__close" aria-label="關閉對話與輸入紀錄">關閉 ✕</button>
+        </div>
+        <div class="history-drawer__body">
+          <ul id="history-list" class="history-list"></ul>
+        </div>
+      </aside>
     </section>
 
     <section id="report" class="report panel" hidden aria-labelledby="report-title">

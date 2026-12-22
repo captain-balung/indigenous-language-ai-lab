@@ -29,11 +29,13 @@ body.is-playing .scene-body{margin-top:.75rem}
 .scene{width:min(1900px,96vw);margin-left:50%;transform:translateX(-50%)}
 /* 關卡計數／對話句數的膠囊不要被左側長標籤擠到斷行。 */
 .quiz-top>span{white-space:nowrap}
-.scene-nav{display:flex;align-items:center;gap:1rem;flex-wrap:wrap;margin:.8rem 0 0}
+.quest-toolbar{position:relative}
+.scene-nav{display:flex;align-items:center;gap:.8rem;flex-wrap:wrap;margin:.8rem 0 0}
 .scene-nav button{min-height:44px;flex:0 0 auto}
-/* 進度列只在部分關卡出現；把「看提示」釘在右邊，進度出現或消失時才不會左右跳。 */
-.scene-nav #quest-hint{margin-left:auto}
-.scene-nav p{flex:1 1 260px;margin:0;font-weight:800;opacity:.85}
+.scene-nav__tools{display:inline-flex;align-items:center;gap:.55rem;margin-left:auto;flex-wrap:wrap}
+/* 進度列只在部分關卡出現；把「看提示」與「對話紀錄」釘在右邊，進度出現或消失時才不會左右跳。 */
+.scene-nav #quest-hint{margin-left:0}
+.scene-nav p{flex:1 1 200px;margin:0;font-weight:800;opacity:.85}
 
 /* 遊戲化舞台：官方互動模組是全幅場景圖，對話卡半透明地壓在場景上。
    寬螢幕時只有右邊的輸入區獨立成欄，900px 以下才全部上下疊。 */
@@ -44,8 +46,9 @@ body.is-playing .scene-body{margin-top:.75rem}
 .stage__bg{display:block;width:100%;aspect-ratio:1000/700;object-fit:contain}
 
 .dialogue{position:absolute;left:1rem;right:1rem;bottom:1rem;display:grid;grid-template-columns:auto 1fr;gap:.2rem .9rem;align-items:start;padding:.8rem 1rem;border:3px solid var(--ink);border-radius:18px;background:rgba(255,253,245,.93);box-shadow:0 10px 22px rgba(37,49,84,.28)}
-/* 立像當說話者指示，放在台詞左邊 */
-.dialogue__avatar{grid-row:1 / span 2;width:66px;height:66px;object-fit:contain}
+/* 立像當說話者指示，放在台詞左邊；放大尺寸讓角色表情與髮型清楚好辨識 */
+.dialogue__avatar{grid-row:1 / span 2;align-self:center;width:104px;height:104px;object-fit:contain}
+.dialogue__avatar--outside{transform:scale(1.22)}
 .dialogue__say .prompt{display:inline-block}
 /* 對話卡：族語大字在上、中文小字在下 */
 .dialogue__ab{margin:.1rem 0 0;font-size:1.7rem;font-weight:900;line-height:1.25}
@@ -212,18 +215,13 @@ ul.quest-shopping{margin:.2rem 0 1rem;padding-left:1.2rem;font-weight:800;line-h
 .quest-feedback[data-state="wrong"]{background:#ffe5e1;border-color:#b83828;color:#7f1f14}
 .quest-feedback__mark{display:grid;place-items:center;width:2rem;height:2rem;flex:0 0 auto;border:3px solid currentColor;border-radius:50%;font-size:1.15rem;font-weight:1000;line-height:1;background:#fff}
 @keyframes quest-feedback-pop{0%{opacity:0;transform:translateY(-4px) scale(.97)}100%{opacity:1;transform:none}}
-/* 可開啟／關閉的對話與輸入紀錄 */
-.quest-history{padding:.75rem .9rem;border:3px solid var(--ink);border-radius:18px;background:#fff}
-.quest-history__head{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
-.quest-history__head h3{margin:0;font-size:1rem;font-weight:900}
-.quest-history__toggle{min-height:34px;padding:.2rem .75rem;border:2px solid var(--ink);border-radius:999px;background:#eef5ff;color:var(--ink);font-size:.85rem;font-weight:900;box-shadow:0 2px 0 var(--ink)}
-.quest-history__list{list-style:none;margin:.65rem 0 0;padding:0;display:grid;gap:.45rem;max-height:220px;overflow-y:auto}
-.quest-history__list[hidden]{display:none}
-.quest-history__item{padding:.45rem .65rem;border:2px solid rgba(37,49,84,.25);border-radius:10px;background:#fffdf8;font-size:.88rem;line-height:1.4}
+/* 抽屜內的對話與輸入紀錄清單 */
+.quest-history__list{list-style:none;margin:0;padding:0;display:grid;gap:.55rem}
+.quest-history__item{padding:.55rem .7rem;border:2px solid rgba(37,49,84,.25);border-radius:12px;background:#fff;font-size:.9rem;line-height:1.45}
 .quest-history__item[data-ok="true"]{border-color:#3e9b6d;background:#effaf3}
-.quest-history__meta{display:flex;gap:.4rem;flex-wrap:wrap;font-size:.78rem;font-weight:900;color:#4a5474}
-.quest-history__ab{margin:.15rem 0 0;font-family:"Times New Roman",Times,serif;font-size:1rem;font-weight:900}
-.quest-history__zh{margin:.1rem 0 0;font-weight:700;color:#4a5474}
+.quest-history__meta{display:flex;gap:.45rem;flex-wrap:wrap;font-size:.8rem;font-weight:900;color:#4a5474}
+.quest-history__ab{margin:.2rem 0 0;font-family:"Times New Roman",Times,serif;font-size:1.05rem;font-weight:900}
+.quest-history__zh{margin:.12rem 0 0;font-weight:700;color:#4a5474}
 .quest-history__empty{margin:0;font-weight:700;color:#5c6578}
 /* 任務說明是中文小字，比對話的中文略大一點保住可讀性 */
 .quest-board .dialogue__zh{font-size:1.05rem}
@@ -264,6 +262,8 @@ ul.quest-shopping{margin:.2rem 0 1rem;padding-left:1.2rem;font-weight:800;line-h
 .quest-target.is-placing{cursor:pointer}
 .quest-target.is-placing::after{border-color:var(--mint);border-style:dashed}
 .hint-box{margin-top:1rem;padding:.8rem 1rem;border:3px dashed var(--ink);border-radius:18px;background:#fffdf5}
+.hint-popover{position:absolute;top:calc(100% + .45rem);right:0;z-index:30;width:min(540px,92vw);margin-top:0;border-style:solid;box-shadow:0 14px 30px rgba(37,49,84,.22)}
+.hint-popover[hidden]{display:none!important}
 .hint-box p{margin:0 0 .5rem;font-weight:800}
 .hint-box ul{display:flex;flex-wrap:wrap;gap:.4rem;margin:0;padding:0;list-style:none}
 .hint-box li{padding:.2rem .55rem;border:2px solid var(--ink);border-radius:10px;background:#fff;font-family:"Times New Roman",Times,serif;font-weight:800}
@@ -314,7 +314,7 @@ ul.quest-shopping{margin:.2rem 0 1rem;padding-left:1.2rem;font-weight:800;line-h
   .role-picker__grid{grid-template-columns:1fr}
   .theme-picker{grid-template-columns:1fr}
   .dialogue{grid-template-columns:auto 1fr;gap:.2rem .7rem;padding:.7rem .8rem;left:.6rem;right:.6rem;bottom:.6rem}
-  .dialogue__avatar{width:52px;height:52px}
+  .dialogue__avatar{width:76px;height:76px}
   .dialogue__ab{font-size:1.3rem}
   .quest-tips{font-size:.95rem}
   /* 桌上名牌／放上去的名牌字級隨場景寬度縮（.quest-desk-tag 的 cqw），這裡不再寫死。 */

@@ -126,18 +126,25 @@
         <div><div class="step">STEP 3</div><p id="quest-label"></p></div>
         <span id="quest-count">第 1 / 1 關</span>
       </div>
-      <div class="scene-nav">
-        <button id="quest-back" type="button">← 回到對話</button>
-        <div id="quest-levels" class="level-picker" role="group" aria-label="選擇要玩的關卡"></div>
-        <p id="quest-progress" hidden></p>
-        <button id="quest-hint" type="button" aria-controls="quest-hint-box" aria-expanded="false">看提示</button>
-      </div>
-      <div id="quest-hint-box" class="hint-box" hidden>
-        <p>這關可能用到的詞（已打散，沒有順序）：</p>
-        <ul id="quest-hint-words" class="indigenous-text"></ul>
-        <div class="hint-box__audio">
-          <button id="quest-replay" type="button">聽正確說法</button>
-          <span id="quest-audio-state" class="audio-state" data-state="idle" aria-live="polite">按一下聽正確說法</span>
+      <div class="quest-toolbar">
+        <div class="scene-nav">
+          <button id="quest-back" type="button">← 回到對話</button>
+          <div id="quest-levels" class="level-picker" role="group" aria-label="選擇要玩的關卡"></div>
+          <p id="quest-progress" hidden></p>
+          <div class="scene-nav__tools">
+            <button id="quest-history-toggle" type="button" class="history-trigger" aria-expanded="false" aria-controls="quest-history-panel">
+              <span>對話紀錄</span><span id="quest-history-count" class="history-trigger__badge" hidden>0</span>
+            </button>
+            <button id="quest-hint" type="button" aria-controls="quest-hint-box" aria-expanded="false">看提示</button>
+          </div>
+        </div>
+        <div id="quest-hint-box" class="hint-box hint-popover" role="region" aria-label="本關提示" hidden>
+          <p>這關可能用到的詞（已打散，沒有順序）：</p>
+          <ul id="quest-hint-words" class="indigenous-text"></ul>
+          <div class="hint-box__audio">
+            <button id="quest-replay" type="button">聽正確說法</button>
+            <span id="quest-audio-state" class="audio-state" data-state="idle" aria-live="polite">按一下聽正確說法</span>
+          </div>
         </div>
       </div>
       <div id="quest-body" class="scene-body scene-body--quest">
@@ -183,15 +190,17 @@
           <button id="quest-autoask" class="primary quest-autoask" type="button" hidden>自動說一次這句</button>
           <!-- 過關時出現在右欄下方的「完成任務」鈕：學者自己按了才開「任務完成！」彈窗 -->
           <button id="quest-complete" class="quest-complete" type="button" hidden>完成任務</button>
-          <section id="quest-history-panel" class="quest-history" aria-labelledby="quest-history-title">
-            <div class="quest-history__head">
-              <h3 id="quest-history-title">對話與輸入紀錄</h3>
-              <button id="quest-history-toggle" type="button" class="quest-history__toggle" aria-expanded="false" aria-controls="quest-history-list">開啟</button>
-            </div>
-            <ul id="quest-history-list" class="quest-history__list" hidden></ul>
-          </section>
         </div>
       </div>
+      <aside id="quest-history-panel" class="history-drawer" role="region" aria-labelledby="quest-history-title" hidden>
+        <div class="history-drawer__head">
+          <h3 id="quest-history-title">對話與輸入紀錄</h3>
+          <button id="quest-history-close" type="button" class="history-drawer__close" aria-label="關閉對話與輸入紀錄">關閉 ✕</button>
+        </div>
+        <div class="history-drawer__body">
+          <ul id="quest-history-list" class="quest-history__list"></ul>
+        </div>
+      </aside>
     </section>
   </main>
 

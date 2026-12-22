@@ -881,7 +881,7 @@ assert.ok(
   const board = page.slice(page.indexOf('class="dialogue quest-board"'), page.indexOf('id="quest-goal"'));
   assert.ok(!board.includes("quest-replay"), "任務卡不要再出現正確說法播放鈕");
 }
-assert.ok(appCode.includes('ui.questHint.textContent = open ? "收起提示" : "看提示"'), "看提示要能展開／收起");
+assert.ok(appCode.includes('ui.questHint.textContent = next ? "收起提示" : "看提示"'), "看提示要能展開／收起");
 assert.ok(appCode.includes("finishQuestTurn({ keepRecording: Boolean(useVoice) })"), "服務失敗時要保留錄音重試");
 assert.ok(appCode.includes("const keepRetry = !ui.retry.hidden"), "重試判定不能把上次錄音清掉");
 assert.ok(appCode.includes("function revealQuestTags("), "名牌出現時要帶進畫面");
@@ -1065,8 +1065,8 @@ assert.ok(
 );
 assert.ok(
   !finishQuestFn.includes("ui.questProgress.hidden = true")
-    && /\.scene-nav #quest-hint\{[^}]*margin-left:auto/.test(stageStyle),
-  "過關後進度列不能消失、看提示要釘在右邊，位置才不會跳"
+    && /\.scene-nav__tools\{[^}]*margin-left:auto/.test(stageStyle),
+  "過關後進度列不能消失、右側工具群組要釘在右邊，位置才不會跳"
 );
 assert.ok(
   appCode.includes("if (line) playQuestReply(line);"),
@@ -1151,7 +1151,10 @@ assert.ok(appCode.includes("playJudgeSound(outcome.ok)"), "確定鍵判定要播
 assert.ok(appCode.includes("data-zh-toggle") && appCode.includes("quest-reply__zh\" hidden"), "回答預設隱藏中文並附中字開關");
 assert.ok(appCode.includes("shuffledOptions(quest.hintWords"), "提示拼音詞必須打散");
 assert.ok(page.includes('id="submit-busy"') && page.includes('id="quest-feedback"') && page.includes('id="quest-nudge"'), "要有送出處理中、視覺回饋與情境提示");
-assert.ok(page.includes('id="quest-history-panel"') && page.includes('id="quest-history-toggle"'), "要有可開啟／關閉的對話與輸入紀錄");
+assert.ok(page.includes('id="quest-history-panel" class="history-drawer"') && page.includes('id="quest-history-toggle"') && page.includes('id="quest-history-count"'), "要有右側浮動抽屜式的對話與輸入紀錄與筆數徽章");
+assert.ok(page.includes('class="hint-box hint-popover"') && /\.hint-popover\{[^}]*position:absolute/.test(stageStyle), "看提示要為不推擠版面的浮動彈出框");
+assert.ok(appCode.includes('event.key !== "Escape"') && appCode.includes("setQuestHistoryOpen"), "抽屜與提示框要支援 Escape 關閉");
+assert.ok(/\.dialogue__avatar\{[^}]*width:104px/.test(stageStyle), "對話框頭像應放大至 104px 以清晰辨識角色");
 assert.ok(appCode.includes("點點看畫面，哥哥會藏在哪裡呢？"), "婚禮第 4 關三人問完要顯示提示");
 assert.ok(appCode.includes("再問問其他人"), "回答不知道時要提示再問問其他人");
 assert.ok(page.includes('id="start-quest"'), "任務結果區保留接著玩任務鈕");

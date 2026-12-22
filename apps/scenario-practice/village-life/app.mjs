@@ -41,7 +41,9 @@ const ui = {
   questBody: $("#quest-body"), questSide: $("#quest-side"), questGoal: $("#quest-goal"),
   questFeedback: $("#quest-feedback"), questFeedbackMark: $("#quest-feedback-mark"), questFeedbackText: $("#quest-feedback-text"),
   questNudge: $("#quest-nudge"),
-  questHistoryPanel: $("#quest-history-panel"), questHistoryToggle: $("#quest-history-toggle"), questHistoryList: $("#quest-history-list"),
+  questHistoryPanel: $("#quest-history-panel"), questHistoryToggle: $("#quest-history-toggle"),
+  questHistoryClose: $("#quest-history-close"), questHistoryCount: $("#quest-history-count"),
+  questHistoryList: $("#quest-history-list"),
   questStage: $("#quest-stage"),
   questScene: $("#quest-scene"), questSceneBox: $("#quest-scene-box"), questPlayer: $("#quest-player"),
   questLayers: $("#quest-layers"),
@@ -147,7 +149,29 @@ function formatReplyBlock({ speaker = "", indigenous = "", chinese = "", extraNo
   return `<span class="quest-reply__line">${head}${ab}${zh}${note}</span>`;
 }
 
+function setQuestHintOpen(open) {
+  if (!ui.questHintBox || !ui.questHint) return;
+  const next = Boolean(open);
+  if (next) setQuestHistoryOpen(false);
+  ui.questHintBox.hidden = !next;
+  ui.questHint.textContent = next ? "收起提示" : "看提示";
+  ui.questHint.setAttribute("aria-expanded", String(next));
+}
+
+function setQuestHistoryOpen(open, { returnFocus = false } = {}) {
+  if (!ui.questHistoryPanel || !ui.questHistoryToggle) return;
+  const next = Boolean(open);
+  if (next && ui.questHintBox && !ui.questHintBox.hidden) setQuestHintOpen(false);
+  ui.questHistoryPanel.hidden = !next;
+  ui.questHistoryToggle.setAttribute("aria-expanded", String(next));
+  if (!next && returnFocus) ui.questHistoryToggle.focus({ preventScroll: true });
+}
+
 function renderQuestHistory() {
+  if (ui.questHistoryCount) {
+    ui.questHistoryCount.textContent = String(questHistory.length);
+    ui.questHistoryCount.hidden = questHistory.length === 0;
+  }
   if (!ui.questHistoryList) return;
   if (!questHistory.length) {
     ui.questHistoryList.innerHTML = `<li class="quest-history__empty">還沒有輸入紀錄，點人物並說出族語後會記錄在這裡。</li>`;
@@ -503,6 +527,7 @@ function showExchange() {
   // 所以圖載入後用它自己的固有比例，否則 object-fit:contain 會在框內留邊。
   setSceneImage(ui.background, exchange.backgroundUrl ?? "");
   ui.avatar.src = exchange.imageUrl || "";
+  ui.avatar.classList.toggle("dialogue__avatar--outside", Boolean(exchange.imageUrl?.includes("/outside/")));
   ui.speaker.textContent = `${exchange.speakerName}說`;
   // 顯示當句中文與族語；不收音、不用開口回應。
   ui.zh.textContent = exchange.chineseText;
@@ -610,7 +635,7 @@ ui.again.addEventListener("click", () => {
 // 把輸入面板搬到關卡畫面；回到對話時再搬回去。搬的是同一個節點，
 // 所以事件監聽與 recorder 的狀態都不會斷掉。
 function mountInputPanel(host) {
-  if (ui.myTurn.closest(".scene-side") !== host) host.append(ui.sceneSide);
+  if (ui.sceneSide.parentElement !== host) host.append(ui.sceneSide);
 }
 
 // 進任務關卡。level 省略時從第 1 關開始（「再玩一次任務」）；
@@ -708,6 +733,7 @@ function resetQuestRun() {
   questTarget = null;
   questHistory = [];
   renderQuestHistory();
+  setQuestHistoryOpen(false);
   setSubmitBusy(false);
   clearQuestFeedback();
   setQuestNudge("");
@@ -1873,10 +1899,7 @@ ui.questComplete.addEventListener("click", () => {
 });
 
 ui.questHint.addEventListener("click", () => {
-  const open = ui.questHintBox.hidden;
-  ui.questHintBox.hidden = !open;
-  ui.questHint.textContent = open ? "收起提示" : "看提示";
-  ui.questHint.setAttribute("aria-expanded", String(open));
+  setQuestHintOpen(ui.questHintBox.hidden);
 });
 
 ui.questReply?.addEventListener("click", (event) => {
@@ -1892,11 +1915,37 @@ ui.questReply?.addEventListener("click", (event) => {
 });
 
 ui.questHistoryToggle?.addEventListener("click", () => {
-  if (!ui.questHistoryList) return;
-  const opening = ui.questHistoryList.hidden;
-  ui.questHistoryList.hidden = !opening;
-  ui.questHistoryToggle.textContent = opening ? "關閉" : "開啟";
-  ui.questHistoryToggle.setAttribute("aria-expanded", String(opening));
+  setQuestHistoryOpen(ui.questHistoryPanel?.hidden);
+});
+
+ui.questHistoryClose?.addEventListener("click", () => {
+  setQuestHistoryOpen(false, { returnFocus: true });
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape") return;
+  if (ui.questHistoryPanel && !ui.questHistoryPanel.hidden) {
+    setQuestHistoryOpen(false, { returnFocus: true });
+    return;
+  }
+  if (ui.questHintBox && !ui.questHintBox.hidden) {
+    setQuestHintOpen(false);
+    ui.questHint?.focus({ preventScroll: true });
+  }
+});
+
+document.addEventListener("pointerdown", (event) => {
+  const target = event.target;
+  if (ui.questHistoryPanel && !ui.questHistoryPanel.hidden) {
+    if (!ui.questHistoryPanel.contains(target) && !ui.questHistoryToggle?.contains(target)) {
+      setQuestHistoryOpen(false);
+    }
+  }
+  if (ui.questHintBox && !ui.questHintBox.hidden) {
+    if (!ui.questHintBox.contains(target) && !ui.questHint?.contains(target)) {
+      setQuestHintOpen(false);
+    }
+  }
 });
 
 function setQuestAudioState(state, text) {
