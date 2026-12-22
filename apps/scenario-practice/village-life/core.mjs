@@ -219,25 +219,49 @@ function uniqueHintWords(words, ethnicity) {
   return unique;
 }
 
+const OUTSIDE_ROAD_IMAGES = {
+  "road-1": "./assets/outside-road-1.jpg",
+  "road-2": "./assets/outside-road-2.jpg",
+  "road-3": "./assets/outside-road-3.jpg",
+};
+
 export function questPack(shard, themeKey) {
   const theme = themeOf(shard, themeKey);
   const quests = (theme?.quests ?? [])
     // 結語關沒有對象也沒有句子，只要 goal.kind 還在就留下來。
     .filter((quest) => quest?.goal?.kind && (quest.goal.kind === "end" || (Array.isArray(quest?.lines) && quest.lines.length > 0)))
     .map((quest) => {
-      let hintWords = (quest.hintWords ?? []).filter((word) => typeof word === "string" && word.trim());
+      const rawHintWords = (quest.hintWords ?? []).filter((word) => typeof word === "string" && word.trim());
+      let hintWords = [...rawHintWords];
+      let askHintWords = null;
+      let thankHintWords = null;
       let goal = quest.goal;
-      // 借刀那關的詞卡是「可以借我刀子嗎」，要說的卻是道謝。
-      // 詞卡沒有那句的詞，中文也沒收，不背過族語就過不了。
+      if (themeKey === "outside" && quest.order === 2 && Array.isArray(goal?.options)) {
+        goal = {
+          ...goal,
+          options: goal.options.map((option) => (
+            OUTSIDE_ROAD_IMAGES[option?.id]
+              ? { ...option, imageUrl: OUTSIDE_ROAD_IMAGES[option.id] }
+              : option
+          ))
+        };
+      }
+      // 借刀那關的詞卡是「可以借我刀子嗎」，道謝時要說的是 goal.prompt。
+      // 分開保留詢問階段與道謝階段的提示詞，同時維持 hintWords 包含全部詞彙以相容既有檢查。
       if (goal?.kind === "selectAndSpeak" && goal.prompt) {
+        askHintWords = uniqueHintWords(rawHintWords, shard?.ethnicity);
+        const promptWords = [];
         const seen = new Set(hintWords.map((word) => indigenousKey(word, shard?.ethnicity)));
         for (const token of String(goal.prompt).split(/\s+/)) {
           const clean = token.replace(/^[，。！？、,.!?]+|[，。！？、,.!?]+$/g, "");
           const key = indigenousKey(clean, shard?.ethnicity);
-          if (!key || seen.has(key)) continue;
+          if (!key) continue;
+          promptWords.push(clean);
+          if (seen.has(key)) continue;
           seen.add(key);
           hintWords.push(clean);
         }
+        thankHintWords = uniqueHintWords(promptWords, shard?.ethnicity);
         const promptChinese = goal.promptChinese || (String(quest.tips ?? "").match(/和對方說「([^」]+)」/)?.[1] ?? "");
         goal = { ...goal, promptChinese };
       }
@@ -247,7 +271,8 @@ export function questPack(shard, themeKey) {
         themeKey,
         goal,
         targets: (quest.targets ?? []).filter((target) => target?.id && target?.imageUrl),
-        hintWords
+        hintWords,
+        ...(askHintWords ? { askHintWords, thankHintWords } : {})
       };
     })
     .sort((a, b) => a.order - b.order);
@@ -300,6 +325,9 @@ export function questWrongPersonLine(quest, targetId) {
 // 其餘文字逐字保留。第 3、4 關借東西不公布名字，改用通用的「同學」。
 // 找不到句子時維持原文，不猜名字。
 export function questTipsText(quest) {
+  if (quest?.themeKey === "outside" && quest?.order === 1) {
+    return "先問哥哥和朋友各自要買什麼。確認購物清單，他們沒有要買的，就是你要買的。點選你負責買的物品把它們放進購物籃吧！";
+  }
   const tips = String(quest?.tips ?? "").trim();
   const targetId = quest?.goal?.targetId;
   if (!tips || !targetId) return tips;
@@ -399,10 +427,9 @@ export function questProgress(quest, state) {
   }
   // 借東西／拿掃把：只顯示問過幾位，不透露哪一位才是對的。
   if (goal.kind === "askRightPerson") return `已問 ${learned.length}/${total}`;
-  // 月桃要先問到知道的人；問到別人後仍可繼續問，數字提醒還沒問完。
-  if (goal.kind === "take" && goal.lock) {
-    const unlockId = goal.unlock?.targetId;
-    if (!learned.length || (unlockId && !learned.includes(unlockId))) {
+  // 月桃／借刀要先問到有東西的人；問到拒絕或不知道的人後仍可繼續問，數字提醒還沒問完。
+  if ((goal.kind === "take" && goal.lock) || goal.kind === "selectAndSpeak") {
+    if (!state?.picked && !questGoalUnlocked(quest, state)) {
       return `已問 ${learned.length}/${total}`;
     }
   }
@@ -470,27 +497,47 @@ export function questTargetDisplayName(targetId, quest) {
     : `${targetLabel(targetId, quest)}的人`;
 }
 
-// 婚禮第 3 關（檳榔）任務文字調整。
+// 特定關卡任務文字調整。
 export function questPromptText(quest) {
   if (quest?.themeKey === "find" && quest?.order === 3) {
     return "爸爸在點聘禮的數量，沒有看到檳榔，被放去哪裡了呢?";
   }
+  if (quest?.themeKey === "outside" && quest?.order === 1) {
+    return "公車快來了，大家要分頭買烤肉的東西！";
+  }
   return String(quest?.quest ?? "");
 }
 
-// 判斷 NPC 回答是否為無線索回應（例如「我也不知道」「我不記得」「我這邊沒有」）。
+// 判斷 NPC 回答是否為無線索或拒絕回應（例如「我也不知道」「我也沒有」「不行，我的刀子壞掉了」）。
 export function isNoClueReply(chineseText) {
-  return /也不知道|不記得|這邊沒有|我也沒有|不知道/.test(String(chineseText ?? ""));
+  return /也不知道|不記得|這邊沒有|我也沒有|不知道|壞掉了|不行|不要/.test(String(chineseText ?? ""));
 }
 
-// 目標面板（選項／購物籃／點門）是否已可操作：
-// 一般關卡問到至少一人即可；有 lock 的關卡（如月桃葉）須先問到解鎖對象，避免剛問到「我也不知道」就跳出購物籃。
+// 必須先問到特定人物才能解鎖行動面板的目標 ID：
+// 1) 有 lock 的關卡（如婚禮月桃葉）→ goal.unlock.targetId
+// 2) 借物道謝關（selectAndSpeak，如戶外活動借刀子）→ 對應 goal.answers[0]（people-1 → target-1）
+export function questRequiredTargetId(quest) {
+  if (quest?.goal?.lock && quest?.goal?.unlock?.targetId) {
+    return quest.goal.unlock.targetId;
+  }
+  if (quest?.goal?.kind === "selectAndSpeak") {
+    const answer = String(quest.goal.answers?.[0] ?? "");
+    const match = answer.match(/^people-(\d+)$/);
+    if (match) {
+      const targetId = `target-${match[1]}`;
+      if ((quest.targets ?? []).some((target) => target.id === targetId)) return targetId;
+    }
+  }
+  return null;
+}
+
+// 目標面板（選項／購物籃／點門／道謝對象）是否已可操作：
+// 一般關卡問到至少一人即可；需先問到特定對象的關卡須等問到該對象後才解鎖。
 export function questGoalUnlocked(quest, state) {
   const learned = state?.learned ?? [];
   if (!learned.length) return false;
-  if (quest?.goal?.lock && quest?.goal?.unlock?.targetId) {
-    return learned.includes(quest.goal.unlock.targetId);
-  }
+  const requiredId = questRequiredTargetId(quest);
+  if (requiredId) return learned.includes(requiredId);
   return true;
 }
 

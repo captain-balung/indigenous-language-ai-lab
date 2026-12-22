@@ -131,6 +131,7 @@ textarea{width:100%;min-height:6rem;padding:.65rem .8rem;color:var(--ink);backgr
 .quest-goal #option-confirm,.quest-goal #basket-confirm{margin-top:.8rem}
 .quest-option-btn{display:grid;justify-items:center;gap:.2rem;padding:.35rem;border:2px solid var(--ink);border-radius:14px;background:#fff;font:inherit;font-weight:800;cursor:pointer}
 .quest-option-btn img{width:74px;height:74px;object-fit:contain}
+.quest-option-btn--select img{width:104px;height:74px;object-fit:contain}
 .quest-option-btn.is-picked{background:var(--mint);box-shadow:0 3px 0 var(--ink)}
 /* select 的 picked 只代表「已選取、還沒按確定」，不要用代表答對的綠色；
    照官方用珊瑚色光圈標出目前選的那一個。 */

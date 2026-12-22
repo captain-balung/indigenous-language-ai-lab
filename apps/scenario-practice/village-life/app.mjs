@@ -987,6 +987,17 @@ function renderBasket(quest) {
   }).join("");
 }
 
+function renderQuestHintWords(quest) {
+  const thanking = quest?.goal?.kind === "selectAndSpeak" && Boolean(questState?.picked) && !questTarget;
+  const source = quest?.goal?.kind === "selectAndSpeak"
+    ? (thanking ? (quest.thankHintWords ?? quest.hintWords) : (quest.askHintWords ?? quest.hintWords))
+    : quest?.hintWords;
+  const shuffledHints = shuffledOptions(source ?? []);
+  ui.questHintWords.innerHTML = shuffledHints
+    .map((word) => `<li>${escapeHtml(formatGlottalDisplay(String(word).replace(/[，。！？、,.!?]/g, "")))}</li>`)
+    .join("");
+}
+
 function showQuest() {
   const quest = currentQuest();
   if (!quest) return;
@@ -1006,10 +1017,7 @@ function showQuest() {
   ui.questReplay.hidden = isEnd;
   ui.questAudioState.hidden = isEnd;
   ui.questSpeaker.textContent = "任務";
-  const shuffledHints = shuffledOptions(quest.hintWords ?? []);
-  ui.questHintWords.innerHTML = shuffledHints
-    .map((word) => `<li>${escapeHtml(formatGlottalDisplay(String(word).replace(/[，。！？、,.!?]/g, "")))}</li>`)
-    .join("");
+  renderQuestHintWords(quest);
   setSceneImage(ui.questScene, quest.sceneUrl || pack.sceneUrl || "");
   // 主角是上課用語才有的獨立圖層，尋找物品與戶外活動的主角畫在場景裡。
   // 主角是獨立的整幅圖層，只有上課用語有；尋找物品與戶外活動的主角畫在場景圖裡。
@@ -1291,22 +1299,22 @@ function questPhase() {
   }
   // 要問對指定的人：問錯人、或還不是他，都繼續留在「點人」這一步。
   if (quest.goal.kind === "askRightPerson") return "ask";
-  // 月桃這種要先問到知道的人才能拿的關卡：問到別人後仍要能繼續問，
-  // 不能因為 learned 有東西就把人物鎖住，否則會卡在「東西不出現、人也點不了」。
-  if (quest.goal.kind === "take" && quest.goal.lock) {
-    const unlockId = quest.goal.unlock?.targetId;
-    if (!learned.length || (unlockId && !learned.includes(unlockId))) return "ask";
-  }
+  // 月桃／借刀等需先問到特定人物才解鎖的關卡：問到別人後仍要能繼續問，
+  // 不能因為 learned 有東西就把人物鎖住，否則會卡在「行動區不出現、人也點不了」。
+  if (!questGoalUnlocked(quest, questState)) return "ask";
   return learned.length ? "act" : "ask";
 }
 
-// 選物／放籃子／點門的關卡，問到第一個人後動作就出現，但其他還沒問的人
-// 仍要能再問：婚禮要找陶壺、檳榔，戶外要對購物清單，都得問過幾位才知道。
-// 只有「問對就過關」的指定對象關卡與道謝關，答對後才把人物收掉。
+// 選物／放籃子／點門／借刀的關卡，問到對象後其他還沒問的人仍可再問；
+// 借刀關選定要道謝的人之後，專心進入道謝階段。
 function canAskMore() {
   const quest = currentQuest();
   if (!quest || questState?.done) return false;
   const kind = quest.goal?.kind;
+  if (kind === "selectAndSpeak") {
+    if (questState?.picked) return false;
+    return (quest.targets ?? []).some((target) => !questIsLearned(quest, target.id, questState));
+  }
   if (kind !== "select" && kind !== "take" && kind !== "click") return false;
   return (quest.targets ?? []).some((target) => !questIsLearned(quest, target.id, questState));
 }
@@ -1703,6 +1711,8 @@ function pickQuestOption(optionId) {
     questState.picked = optionId;
     questTarget = null;
     clearQuestResult();
+    renderQuestHintWords(quest);
+    setQuestAudioState("idle", "按一下聽正確說法");
     renderQuestGoal(quest);
     updateQuestProgress();
     syncInputPanel();
@@ -1978,7 +1988,9 @@ function playQuestReply(line) {
 function questCorrectSentenceUrl() {
   const quest = currentQuest();
   if (!quest?.goal || quest.goal.kind === "end") return "";
-  if (quest.goal.kind === "selectAndSpeak") return quest.goal.promptAudioUrl ?? "";
+  if (quest.goal.kind === "selectAndSpeak" && questState?.picked && !questTarget) {
+    return quest.goal.promptAudioUrl ?? "";
+  }
   const unasked = quest.targets?.find((target) => !questState?.learned?.includes(target.id))?.id;
   const targetId = questTarget ?? quest.goal.targetId ?? unasked ?? quest.targets?.[0]?.id;
   return questLineFor(quest, targetId)?.audioUrl

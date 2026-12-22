@@ -857,8 +857,7 @@ assert.ok(appCode.includes("function questPhase()"), "任務要有明確的單�
 assert.ok(appCode.includes("ui.quest.dataset.phase = phase"));
 assert.ok(appCode.includes("button.disabled = !enabled"), "不是當下該做的人物要停用");
 assert.ok(
-  appCode.includes('if (quest.goal.kind === "take" && quest.goal.lock)')
-    && appCode.includes("return \"ask\""),
+  appCode.includes('if (!questGoalUnlocked(quest, questState)) return "ask"'),
   "要先問到解鎖者的關卡，問到別人後仍要能繼續點人"
 );
 assert.ok(appCode.includes("ui.record.disabled = !recordingAvailable()"), "重錄或換對象後錄音鈕要恢復");
@@ -1146,10 +1145,44 @@ assert.ok(appCode.includes("playJudgeSound(outcome.ok)"), "確定鍵判定要播
   assert.equal(oneBetel.ok, false);
   assert.equal(oneBetel.message, "檳榔數量不對，還有沒找到的檳榔？問問其他人在哪裡呢？");
   assert.equal(evaluateBasket(q3, ["pinang-1", "pinang-4"]).ok, true);
+  // 5. 戶外活動回饋修復：第 1 關任務文案、第 2 關新版道路圖、第 3 關分階段提示與借出者解鎖
+  const outPack = questPack(shard2, "outside");
+  assert.equal(questPromptText(outPack.quests[0]), "公車快來了，大家要分頭買烤肉的東西！");
+  assert.equal(questTipsText(outPack.quests[0]), "先問哥哥和朋友各自要買什麼。確認購物清單，他們沒有要買的，就是你要買的。點選你負責買的物品把它們放進購物籃吧！");
+  const outQ2Opts = outPack.quests[1].goal.options;
+  assert.deepEqual(
+    outQ2Opts.map((option) => [option.id, option.imageUrl]),
+    [
+      ["road-1", "./assets/outside-road-1.jpg"],
+      ["road-2", "./assets/outside-road-2.jpg"],
+      ["road-3", "./assets/outside-road-3.jpg"],
+    ],
+    "戶外活動第 2 關溪邊方向選項須改用新版靜態圖片"
+  );
+  for (const file of ["outside-road-1.jpg", "outside-road-2.jpg", "outside-road-3.jpg"]) {
+    assert.ok(fs.existsSync(path.join(root, "apps/scenario-practice/village-life/assets", file)), `缺少圖片素材 ${file}`);
+  }
+  const outQ3 = outPack.quests[2];
+  assert.equal(questGoalUnlocked(outQ3, { learned: ["target-2"] }), false, "借刀關問到說我也沒有的人不可提前出現選要道謝的人");
+  assert.equal(questGoalUnlocked(outQ3, { learned: ["target-2", "target-3"] }), false, "借刀關問到說刀子壞掉的人也不可提前解鎖");
+  assert.equal(questProgress(outQ3, { learned: ["target-2"] }), "已問 1/3");
+  assert.equal(questProgress(outQ3, { learned: ["target-2", "target-3"] }), "已問 2/3");
+  assert.equal(questGoalUnlocked(outQ3, { learned: ["target-2", "target-1"] }), true, "問到實際借出刀子的人（target-1）才解鎖道謝對象");
+  assert.equal(isNoClueReply("不行，我的刀子壞掉了。"), true);
+  assert.ok(Array.isArray(outQ3.askHintWords) && outQ3.askHintWords.length > 0, "借刀關詢問階段要有獨立提示詞");
+  assert.ok(Array.isArray(outQ3.thankHintWords) && outQ3.thankHintWords.length > 0, "借刀關道謝階段要有獨立提示詞");
 }
 // 5. 介面契約：中文開關、提示打散、處理中狀態、可收合紀錄、視覺回饋與 Q4 提示
 assert.ok(appCode.includes("data-zh-toggle") && appCode.includes("quest-reply__zh\" hidden"), "回答預設隱藏中文並附中字開關");
-assert.ok(appCode.includes("shuffledOptions(quest.hintWords"), "提示拼音詞必須打散");
+assert.ok(appCode.includes("function renderQuestHintWords") && appCode.includes("shuffledOptions(source ?? [])"), "提示拼音詞必須依階段顯示且打散");
+assert.ok(
+  appCode.includes('if (quest.goal.kind === "selectAndSpeak" && questState?.picked && !questTarget)'),
+  "借刀關在尚未選好道謝對象前，「聽正確說法」應播放詢問借刀句而非道謝句"
+);
+assert.ok(
+  appCode.includes('if (kind === "selectAndSpeak")') && appCode.includes("if (!questGoalUnlocked(quest, questState)) return \"ask\""),
+  "借刀關未問到借出者前仍須允許點擊其他人繼續詢問"
+);
 assert.ok(page.includes('id="submit-busy"') && page.includes('id="quest-feedback"') && page.includes('id="quest-nudge"'), "要有送出處理中、視覺回饋與情境提示");
 assert.ok(page.includes('id="quest-history-panel" class="history-drawer"') && page.includes('id="quest-history-toggle"') && page.includes('id="quest-history-count"'), "要有右側浮動抽屜式的對話與輸入紀錄與筆數徽章");
 assert.ok(page.includes('class="hint-box hint-popover"') && /\.hint-popover\{[^}]*position:absolute/.test(stageStyle), "看提示要為不推擠版面的浮動彈出框");
