@@ -133,6 +133,7 @@ for (const relativePage of typingPages) {
 }
 const sharedCss = fs.readFileSync(path.join(root, "apps/basic-learning/body-parts-speaking/styles.css"), "utf8");
 assert.ok(sharedCss.includes(".symbol-keyboard"), "共用樣式要有鍵盤容器");
+assert.ok(/\.symbol-keyboard\{[^}]*display:grid[^}]*grid-auto-flow:column/.test(sharedCss), "七個符號按鈕要固定排成一列，不可換行");
 assert.ok(/\.symbol-btn\{[^}]*min-height:2\.75rem/.test(sharedCss), "按鈕最小 44px 觸控尺寸");
 assert.ok(/\.symbol-btn:focus-visible\{/.test(sharedCss), "按鈕要有鍵盤焦點樣式");
 assert.ok(/prefers-reduced-motion: reduce\)\{[\s\S]*\.symbol-btn/.test(sharedCss), "動效要卡 reduced-motion");
