@@ -7,7 +7,7 @@ import { SPECIAL_CHARS, formatGlottalDisplay, insertSymbol, mountSymbolKeyboard 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
 /* ───── 字元集：與「族語E樂園」全站檢索一致，喉塞音使用彎曲撇號 ’（U+2019） ───── */
-assert.deepEqual(SPECIAL_CHARS, ["’", "ʼ", "^", "é", "ē", "ṟ", "ɨ", "ʉ"], "符號集要包含彎曲撇號 ’、U+02BC ʼ 與長音 ē");
+assert.deepEqual(SPECIAL_CHARS, ["^", "é", "ē", "ṟ", "ɨ", "ʉ", "ʼ"], "符號集為 ^ é ē ṟ ɨ ʉ ʼ，不要重複的 ’");
 assert.ok(SPECIAL_CHARS.includes("ē") && SPECIAL_CHARS.includes("ʼ"), "缺少 ē 或 ʼ 符號按鈕");
 
 /* ───── insertSymbol 純函式：游標插入、選取替換、邊界夾住 ───── */
