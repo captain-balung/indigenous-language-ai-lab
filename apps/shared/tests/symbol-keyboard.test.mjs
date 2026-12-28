@@ -7,7 +7,8 @@ import { SPECIAL_CHARS, formatGlottalDisplay, insertSymbol, mountSymbolKeyboard 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
 /* ───── 字元集：與「族語E樂園」全站檢索一致，喉塞音使用彎曲撇號 ’（U+2019） ───── */
-assert.deepEqual(SPECIAL_CHARS, ["’", "^", "é", "ṟ", "ɨ", "ʉ"], "符號集須與參考站一致（喉塞音為彎曲撇號 ’）");
+assert.deepEqual(SPECIAL_CHARS, ["’", "ʼ", "^", "é", "ē", "ṟ", "ɨ", "ʉ"], "符號集要包含彎曲撇號 ’、U+02BC ʼ 與長音 ē");
+assert.ok(SPECIAL_CHARS.includes("ē") && SPECIAL_CHARS.includes("ʼ"), "缺少 ē 或 ʼ 符號按鈕");
 
 /* ───── insertSymbol 純函式：游標插入、選取替換、邊界夾住 ───── */
 assert.deepEqual(insertSymbol("abcd", 2, 2, "é"), { value: "abécd", caret: 3 }, "游標處插入");
@@ -17,6 +18,8 @@ assert.deepEqual(insertSymbol("abcd", 0, 0, "ɨ"), { value: "ɨabcd", caret: 1 }
 assert.deepEqual(insertSymbol("abcd", 99, 99, "ʉ"), { value: "abcdʉ", caret: 5 }, "超出長度要夾住");
 assert.deepEqual(insertSymbol("abcd", -5, -5, "ṟ"), { value: "ṟabcd", caret: 1 }, "負數要夾住");
 assert.deepEqual(insertSymbol("", undefined, undefined, "'"), { value: "'", caret: 1 }, "空值預設插在最後");
+assert.deepEqual(insertSymbol("te", 2, 2, "ē"), { value: "teē", caret: 3 }, "可插入 ē");
+assert.deepEqual(insertSymbol("ma", 2, 2, "ʼ"), { value: "maʼ", caret: 3 }, "可插入喉塞音 ʼ");
 assert.deepEqual(insertSymbol("abcd", 5, 2, "é"), { value: "abcdé", caret: 5 }, "start>end 時先夾 start，end 不小於 start");
 
 /* ───── DOM stub：走真實的 click／pointerdown 路徑 ───── */
