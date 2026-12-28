@@ -25,7 +25,7 @@ export const PRICE_ROLES = [
     pricing: { kind: "jin", jinPrice: 50, approxPerJin: 5 },
     reveal: {
       base: "論斤賣，一斤 50 元。",
-      detail: "一斤大約 5 個。"
+      detail: "一斤大約 5 個（平均每個 10 元）。"
     }
   }
 ];
@@ -72,10 +72,11 @@ export function buildBrief(catalog, budget = BUDGET) {
   const parts = list.map((row) => `${row.chineseText} ${row.qty} ${row.unit}`);
   const listText = formatItemList(parts);
   if (!listText) return { ...BRIEF_PLACEHOLDER };
+  const hasJin = (catalog ?? []).some((item) => item?.pricing?.kind === "jin");
   return {
     scenario: `媽媽給你 ${budget} 元，請你到市場攤位把這些買回來：${listText}。`,
     mission: `購物清單：${listText}。先問完價錢，再把正確數量放進籃子，別超過預算。`,
-    hint: ""
+    hint: hasJin ? "論斤計價的品項：一斤 50 元，約 5 個；清單數量以「個」估算。" : ""
   };
 }
 

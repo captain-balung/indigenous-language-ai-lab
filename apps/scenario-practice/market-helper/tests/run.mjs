@@ -68,6 +68,8 @@ assert.ok(jinItem);
 unlocks = unlockPrice(unlocks, jinItem.id);
 unlocks = unlockDetail(unlocks, jinItem.id);
 assert.ok(priceQuote(jinItem, unlocks).includes("5 個"));
+assert.ok(priceQuote(jinItem, unlocks).includes("平均每個 10 元"), "論斤賣要說明換算成每個的價格");
+assert.ok(brief.hint.includes("論斤計價"), "清單有論斤品項時要提示計價方式");
 
 let cart = emptyCart();
 assert.equal(judgeCheckout(catalog, cart).code, "tooFew");
@@ -239,8 +241,14 @@ assert.ok(/epoch === runEpoch\) \{ setState\("slow"\)/.test(appCode), "慢提示
 assert.ok(/mode\(\) === "voice"[\s\S]*?ui\.submit\.hidden = true/.test(appCode), "語音模式必須隱藏送出鈕");
 assert.ok(appCode.includes("buildBrief"));
 assert.ok(appCode.includes("judgeCheckout"));
-assert.ok(appCode.includes("攤主：聽不懂，再說一次。"), "沒聽懂要由攤主回應");
+assert.ok(appCode.includes("聽不懂，再說一次。") && appCode.includes("setVendorReply"), "沒聽懂要由攤主回應並以「中」按鈕隱藏中文");
 assert.ok(appCode.includes("formatGlottalDisplay"), "需套用喉塞音顯示正規化");
+assert.ok(appCode.includes("data-zh-toggle") && appCode.includes("setVendorReply"), "市場小幫手回答後要用「中」按鈕切換中文");
+assert.ok(!appCode.includes("顯示或隱藏此筆中文"), "對話紀錄是使用者主動打開的紀錄，不應再逐筆加中按鈕");
+assert.ok(!page.includes("report-zh-toggle") && !appCode.includes("reportZhToggle"), "任務成功結帳結果不需再用中按鈕隱藏");
+assert.ok(!page.includes("qty-row") && !appCode.includes("ui.qty"), "不要殘留要買幾顆／條的數量按鈕");
+assert.ok(appCode.includes("alignReplyItemName") && appCode.includes("historyTranslationFor"), "誤譯品名不可覆蓋所選貨品名稱");
+assert.ok(appCode.includes("named.ok || itemMentioned"), "已用族語提到貨品時不因中文誤譯而判錯");
 assert.ok(appCode.includes("recordTurnHistory"), "需記錄過去輸入內容");
 assert.ok(appCode.includes("hintForAttempts"), "需依錯誤次數顯示提示與正答");
 assert.ok(appCode.includes("judgeStallUtterance"));
@@ -254,5 +262,13 @@ assert.ok(!/[\u{1F300}-\u{1FAFF}]/u.test(page + appSource));
 const dataset = JSON.parse(read("data/market-helper/dataset.json"));
 assert.ok(dataset.schemaVersion >= 2);
 assert.ok(dataset.dialectCount >= 40);
+
+// 秀姑巒阿美的「過貓」：族語 pahko^ 要能被認出，即使中文譯文誤譯成「餅乾」也不能篡改貨名。
+const amis = JSON.parse(read("data/market-helper/dialects/2.json"));
+const guomiao = (amis.items ?? []).find((item) => item.chineseText === "過貓");
+assert.ok(guomiao, "秀姑巒阿美語要有過貓詞條");
+assert.equal(guomiao.indigenousText, "pahko^");
+assert.ok(mentionsSelectedItem("pahko^", guomiao), "唸出 pahko^ 要認得是過貓");
+assert.equal(matchItemName({ answer: "pahko^", translation: "餅乾", item: guomiao, ethnicity: "阿美" }).ok, true);
 
 console.log("market-helper tests passed");

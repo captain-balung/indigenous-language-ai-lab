@@ -1,5 +1,45 @@
 /* 市場小幫手：對齊全站厚邊框，STEP 2 做成攤位舞台 */
 
+.zh-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  min-width: 32px;
+  margin-left: 0.35rem;
+  padding: 0.1rem 0.55rem;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 900;
+  line-height: 1.2;
+  box-shadow: 0 2px 0 var(--ink);
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.zh-toggle.is-open {
+  background: #eef5ff;
+  color: #1a5fbd;
+  border-color: #1a5fbd;
+}
+
+.zh-toggle:active {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+
+.zh-target[hidden] {
+  display: none !important;
+}
+
+.history-item__zhblock {
+  margin-top: 0.35rem;
+}
+
 .visually-hidden {
   position: absolute;
   width: 1px;

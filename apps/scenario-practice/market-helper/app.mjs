@@ -26,7 +26,6 @@ const ui = {
   askDetail: $("#ask-detail"), toBuy: $("#to-buy"), toAsk: $("#to-ask"),
   speakPanel: $("#speak-panel"), turnTitle: $("#turn-title"), turnHint: $("#turn-hint"),
   replay: $("#replay"), audioState: $("#audio-state"), player: $("#player"),
-  qtyRow: $("#qty-row"), qty: $("#qty"), qtyDec: $("#qty-dec"), qtyInc: $("#qty-inc"),
   answer: $("#answer"), record: $("#record"), recordLabel: $("#record-label"),
   listenSelf: $("#listen-self"), selfPlayer: $("#self-player"), time: $("#record-time"),
   state: $("#record-state"), stateText: $("#record-state-text"), recordNote: $("#record-note"),
@@ -41,7 +40,8 @@ const ui = {
   basketDropzone: $("#basket-dropzone"), basketItems: $("#basket-items"), basketDropHint: $("#basket-drop-hint"),
   cartList: $("#cart-list"), checkoutFeedback: $("#checkout-feedback"), cartTotal: $("#cart-total"), checkout: $("#checkout"),
   report: $("#report"), reportHeadline: $("#report-headline"), reportDetail: $("#report-detail"),
-  reportMath: $("#report-math"), again: $("#again"), backSetupReport: $("#back-setup-report"),
+  reportMath: $("#report-math"),
+  again: $("#again"), backSetupReport: $("#back-setup-report"),
   inputModeToggle: $("#input-mode-toggle"), inputType: $("#input-type"), inputVoice: $("#input-voice")
 };
 
@@ -84,11 +84,64 @@ function setVendorBusy(active, vendorText = "老闆正在思考中…", inputTex
   if (ui.submit) ui.submit.textContent = active ? "確認中…" : "送出";
 }
 
+function zhToggleButton(label = "顯示或隱藏中文翻譯") {
+  return `<button type="button" class="zh-toggle" data-zh-toggle aria-expanded="false" aria-label="${label}">中</button>`;
+}
+
+function zhWrap(text, label) {
+  return `${zhToggleButton(label)}<span class="zh-target" hidden>${escapeHtml(text)}</span>`;
+}
+
+function setVendorSayPlain(text) {
+  if (ui.vendorSay) ui.vendorSay.textContent = text;
+}
+
+/** 攤主回覆的中文預設隱藏，按「中」才顯示。 */
+function setVendorReply(reply) {
+  if (!ui.vendorSay) return;
+  ui.vendorSay.innerHTML = `攤主：${zhWrap(reply, "顯示或隱藏攤主回覆")}`;
+}
+
+function setCheckoutFeedback(text) {
+  if (!ui.checkoutFeedback) return;
+  ui.checkoutFeedback.hidden = false;
+  ui.checkoutFeedback.textContent = text;
+}
+
+/** 已用族語提到所選貨品時，機器翻譯的錯誤品名不可蓋過正確貨名。 */
+function alignReplyItemName(reply, { item, translation, itemMentioned }) {
+  const name = item?.chineseText || "";
+  const raw = String(translation ?? "").trim();
+  const wrong = raw.replace(/[。.!！?？]+$/g, "");
+  if (!reply || !name || !itemMentioned || !wrong || raw.includes(name)) return reply;
+  return reply.split(raw).join(name).split(wrong).join(name);
+}
+
+function historyTranslationFor(translation, item, itemMentioned) {
+  const raw = String(translation ?? "").trim();
+  const name = item?.chineseText || "";
+  if (!raw) return "";
+  if (itemMentioned && name && !raw.includes(name)) return `${name}（已依所選貨品校正）`;
+  return raw;
+}
+
 function clearCheckoutFeedback() {
   if (!ui.checkoutFeedback) return;
   ui.checkoutFeedback.hidden = true;
   ui.checkoutFeedback.textContent = "";
 }
+
+document.addEventListener("click", (event) => {
+  const toggle = event.target.closest("[data-zh-toggle]");
+  if (!toggle) return;
+  const selector = toggle.dataset.zhTarget;
+  const target = selector ? document.querySelector(selector) : toggle.nextElementSibling;
+  if (!target) return;
+  const open = target.hidden;
+  target.hidden = !open;
+  toggle.setAttribute("aria-expanded", String(open));
+  toggle.classList.toggle("is-open", open);
+});
 
 function setHistoryOpen(open, { returnFocus = false } = {}) {
   if (!ui.historyPanel || !ui.historyToggle) return;
@@ -298,9 +351,14 @@ function renderHistory() {
   }
   ui.historyList.innerHTML = [...history].reverse().map((entry) => {
     const phaseText = entry.phase === "ask" ? "問價" : "購買";
-    const zhLine = entry.translation
-      ? `<p class="history-item__zh">翻譯中文：${escapeHtml(entry.translation)}</p>`
-      : "";
+    const zhParts = [];
+    if (entry.translation) {
+      zhParts.push(`<p class="history-item__zh">翻譯中文：${escapeHtml(entry.translation)}</p>`);
+    }
+    if (entry.vendorReply) {
+      zhParts.push(`<p class="history-item__vendor">攤主：${escapeHtml(entry.vendorReply)}</p>`);
+    }
+    const zhBlock = zhParts.length ? `<div class="history-item__zhblock">${zhParts.join("")}</div>` : "";
     return `<li class="history-item" data-ok="${entry.ok ? "true" : "false"}">
       <div class="history-item__meta">
         <span class="history-item__tag">${phaseText}</span>
@@ -308,8 +366,7 @@ function renderHistory() {
         <span>${escapeHtml(entry.inputKind)}</span>
       </div>
       <p class="history-item__indigenous">${escapeHtml(formatGlottalDisplay(entry.indigenous))}</p>
-      ${zhLine}
-      <p class="history-item__vendor">攤主：${escapeHtml(entry.vendorReply)}</p>
+      ${zhBlock}
     </li>`;
   }).join("");
 }
@@ -344,7 +401,7 @@ function dealRound() {
   setHistoryOpen(false);
   clearCheckoutFeedback();
   applyBrief(buildBrief(catalog));
-  ui.vendorSay.textContent = "您好，請問想看哪一種？";
+  setVendorSayPlain("您好，請問想看哪一種？");
   renderPhase();
   renderProducts();
   renderCart();
@@ -459,7 +516,6 @@ function renderPhase() {
   const asking = phase === "ask";
   ui.phaseLabel.textContent = asking ? "問價" : "購買";
   ui.speakPanel.hidden = !asking;
-  ui.qtyRow.hidden = true;
   ui.cartPanel.hidden = asking;
   ui.toBuy.hidden = asking ? unlocks.asked.size < catalog.length : true;
   ui.toAsk.hidden = asking;
@@ -506,7 +562,7 @@ function addOneToBasket(itemId) {
   cart = addToCart(catalog, cart, item.id, 1);
   clearCheckoutFeedback();
   const count = cartQtyOf(cart, item.id);
-  ui.vendorSay.textContent = `攤主：${item.chineseText}放進籃子囉，目前 ${count} ${item.unit}！`;
+  setVendorReply(`${item.chineseText}放進籃子囉，目前 ${count} ${item.unit}！`);
   renderCart();
   updateBudget();
 }
@@ -706,7 +762,7 @@ ui.basketItems?.addEventListener("click", (event) => {
 
 ui.toBuy.addEventListener("click", () => {
   phase = "buy";
-  ui.vendorSay.textContent = "好的，把清單上的商品拖進菜籃裡，好了按「送出結帳」喔！";
+  setVendorSayPlain("好的，把清單上的商品拖進菜籃裡，好了按「送出結帳」喔！");
   clearRecording();
   clearCheckoutFeedback();
   renderPhase();
@@ -718,7 +774,7 @@ ui.toBuy.addEventListener("click", () => {
 
 ui.toAsk.addEventListener("click", () => {
   phase = "ask";
-  ui.vendorSay.textContent = "您好，請問想看哪一種？";
+  setVendorSayPlain("您好，請問想看哪一種？");
   clearRecording();
   clearCheckoutFeedback();
   renderPhase();
@@ -731,19 +787,9 @@ ui.askDetail.addEventListener("click", () => {
   const item = selectedItem();
   if (!item?.reveal?.detail) return;
   unlocks = unlockDetail(unlocks, item.id);
-  ui.vendorSay.textContent = `攤主：${priceQuote(item, unlocks)}`;
+  setVendorReply(priceQuote(item, unlocks));
   updateDetailButton();
   renderProducts();
-});
-
-ui.qty.addEventListener("input", updateSubmit);
-ui.qtyDec.addEventListener("click", () => {
-  ui.qty.value = String(Math.max(1, (Number.parseInt(ui.qty.value, 10) || 1) - 1));
-  updateSubmit();
-});
-ui.qtyInc.addEventListener("click", () => {
-  ui.qty.value = String(Math.min(20, (Number.parseInt(ui.qty.value, 10) || 1) + 1));
-  updateSubmit();
 });
 
 function stopAudio() {
@@ -798,7 +844,7 @@ ui.forceQuote.addEventListener("click", () => {
   const reply = `${item.chineseText}嘛，算你實在價：${quote}`;
   const next = catalog.find((row) => !unlocks.asked.has(row.id));
   if (next) selectedItemId = next.id;
-  ui.vendorSay.textContent = `攤主：${reply}`;
+  setVendorReply(reply);
   recordTurnHistory({
     phase: "ask",
     item,
@@ -887,7 +933,7 @@ async function submitTurn(epoch) {
   if (dropped(epoch)) return;
   if (!isMeaningfulUtterance(indigenous)) {
     setState("failed", "沒有聽到清楚的聲音，請再說一次");
-    ui.vendorSay.textContent = "攤主：拍謝，剛剛沒有聽到你說話喔，可以再說一次嗎？";
+    setVendorReply("拍謝，剛剛沒有聽到你說話喔，可以再說一次嗎？");
     showSpeakResult("undetermined", "沒有偵測到有效的族語內容，請靠近麥克風再說一次。");
     finishFlow(epoch, { keepState: true });
     return;
@@ -897,7 +943,7 @@ async function submitTurn(epoch) {
 
   if (turnPhase !== "ask") {
     const named = matchItemName({ answer: indigenous, translation: "", item, ethnicity: selectedDialect.ethnicity });
-    if (named.ok) {
+    if (named.ok || itemMentioned) {
       wrongCounts.set(wrongKey(turnPhase, item), 0);
       placeInCart(epoch, item, { inputKind, indigenous, translation: item.chineseText });
       return;
@@ -921,7 +967,7 @@ async function submitTurn(epoch) {
 
   if (!isMeaningfulUtterance(translation) && !itemMentioned) {
     setState("failed", "沒有辨識出完整意思，請再說一次");
-    ui.vendorSay.textContent = "攤主：拍謝，剛剛沒聽清楚你說什麼，可以再說一次嗎？";
+    setVendorReply("拍謝，剛剛沒聽清楚你說什麼，可以再說一次嗎？");
     showSpeakResult("undetermined", "沒有偵測到有效語意，請再說一次。");
     finishFlow(epoch, { keepState: true });
     return;
@@ -930,9 +976,9 @@ async function submitTurn(epoch) {
   if (turnPhase !== "ask") {
     const named = matchItemName({ answer: indigenous, translation, item, ethnicity: selectedDialect.ethnicity });
     if (dropped(epoch)) return;
-    if (named.ok) {
+    if (named.ok || itemMentioned) {
       wrongCounts.set(wrongKey(turnPhase, item), 0);
-      placeInCart(epoch, item, { inputKind, indigenous, translation });
+      placeInCart(epoch, item, { inputKind, indigenous, translation: named.ok ? translation : item.chineseText });
       return;
     }
   }
@@ -950,9 +996,8 @@ async function submitTurn(epoch) {
     boughtCount: cartPieceCount(cart),
     wrongCount: currentWrong,
   });
-  const historyTranslation = itemMentioned && translation && !translation.includes(item.chineseText)
-    ? `${translation}（原文指「${item.chineseText}」）`
-    : translation;
+  const historyTranslation = historyTranslationFor(translation, item, itemMentioned);
+  const alignedReply = alignReplyItemName(judged.reply, { item, translation, itemMentioned });
   if (dropped(epoch)) return;
   if (judged.reason !== "ok") {
     const why = judged.error ? `（${judged.error}）` : "";
@@ -968,8 +1013,8 @@ async function submitTurn(epoch) {
     const quote = priceQuote(item, unlocks);
     const next = catalog.find((row) => !unlocks.asked.has(row.id));
     if (next) selectedItemId = next.id;
-    const reply = judged.reply ? `${judged.reply}（${item.chineseText}：${quote}）` : `${item.chineseText}？${quote}`;
-    ui.vendorSay.textContent = `攤主：${reply}`;
+    const reply = alignedReply ? `${alignedReply}（${item.chineseText}：${quote}）` : `${item.chineseText}？${quote}`;
+    setVendorReply(reply);
     recordTurnHistory({ phase: turnPhase, item, inputKind, indigenous, translation: historyTranslation, vendorReply: reply, ok: true });
     finishSpoken(epoch, { keepSelf: useVoice });
     return;
@@ -977,8 +1022,8 @@ async function submitTurn(epoch) {
   if (judged.intent === "price") {
     wrongCounts.set(key, 0);
     const quote = priceQuote(item, unlocks);
-    const reply = judged.reply ? `${judged.reply}（${item.chineseText}：${quote}）` : `${item.chineseText}？${quote}`;
-    ui.vendorSay.textContent = `攤主：${reply}`;
+    const reply = alignedReply ? `${alignedReply}（${item.chineseText}：${quote}）` : `${item.chineseText}？${quote}`;
+    setVendorReply(reply);
     recordTurnHistory({ phase: turnPhase, item, inputKind, indigenous, translation: historyTranslation, vendorReply: reply, ok: true });
     finishSpoken(epoch, { keepSelf: useVoice });
     return;
@@ -989,45 +1034,41 @@ async function submitTurn(epoch) {
     if (outcome === "extra" && fresh) cart = giveFreeItem(catalog, cart, item.id);
     let reply;
     if (outcome === "off") {
-      reply = judged.reply && fresh
-        ? `${judged.reply} 這項現在算八折！`
+      reply = alignedReply && fresh
+        ? `${alignedReply} 這項現在算八折！`
         : pickVendorFallbackReply({ kind: "bargain-off", item, seed: history.length });
     } else if (outcome === "extra") {
-      reply = judged.reply && fresh
-        ? `${judged.reply} 多給你一個！`
+      reply = alignedReply && fresh
+        ? `${alignedReply} 多給你一個！`
         : pickVendorFallbackReply({ kind: "bargain-extra", item, seed: history.length });
     } else {
-      reply = judged.reply ? `${judged.reply} 不過${BARGAIN_REJECT}` : BARGAIN_REJECT;
+      reply = alignedReply ? `${alignedReply} 不過${BARGAIN_REJECT}` : BARGAIN_REJECT;
     }
-    ui.vendorSay.textContent = `攤主：${reply}`;
+    setVendorReply(reply);
     recordTurnHistory({ phase: turnPhase, item, inputKind, indigenous, translation: historyTranslation, vendorReply: reply, ok: true });
     finishSpoken(epoch, { keepSelf: useVoice });
     return;
   }
 
   wrongCounts.set(key, currentWrong + 1);
-  if (judged.reply) {
-    ui.vendorSay.textContent = `攤主：${judged.reply}`;
-  } else {
-    ui.vendorSay.textContent = "攤主：聽不懂，再說一次。";
-  }
+  const retryReply = alignedReply || "聽不懂，再說一次。";
+  setVendorReply(retryReply);
   recordTurnHistory({
     phase: turnPhase,
     item,
     inputKind,
     indigenous,
     translation: historyTranslation,
-    vendorReply: judged.reply || "聽不懂，再說一次。",
+    vendorReply: retryReply,
     ok: false,
   });
   finishSpoken(epoch, { keepSelf: useVoice });
 }
 
 function placeInCart(epoch, item, { inputKind = "語音辨識", indigenous = item.indigenousText, translation = item.chineseText } = {}) {
-  const qty = Math.max(1, Math.min(20, Number.parseInt(ui.qty.value, 10) || 1));
-  cart = addToCart(catalog, cart, item.id, qty);
-  const reply = pickVendorFallbackReply({ kind: "cart", item, qty, unit: item.unit, seed: history.length });
-  ui.vendorSay.textContent = `攤主：${reply}`;
+  cart = addToCart(catalog, cart, item.id, 1);
+  const reply = pickVendorFallbackReply({ kind: "cart", item, qty: 1, unit: item.unit, seed: history.length });
+  setVendorReply(reply);
   recordTurnHistory({ phase: "buy", item, inputKind, indigenous, translation, vendorReply: reply, ok: true });
   finishSpoken(epoch, { keepSelf: inputKind !== "打字" });
 }
@@ -1079,11 +1120,8 @@ ui.checkout.addEventListener("click", () => {
   if (!cartPieceCount(cart) || pending) return;
   const outcome = judgeCheckout(catalog, cart);
   if (outcome.code !== "win") {
-    if (ui.checkoutFeedback) {
-      ui.checkoutFeedback.hidden = false;
-      ui.checkoutFeedback.textContent = `✕ ${outcome.headline}：${outcome.detail}`;
-    }
-    ui.vendorSay.textContent = `攤主：${outcome.headline}！${outcome.detail}`;
+    setCheckoutFeedback(`✕ ${outcome.headline}：${outcome.detail}`);
+    setVendorReply(`${outcome.headline}！${outcome.detail}`);
     return;
   }
   clearCheckoutFeedback();
