@@ -179,7 +179,7 @@ function updateModelNote() {
   const { model, usable, reason } = asrStateFor(ethnicity);
   const dialectName = selectedDialect?.name || "所選語言別";
   ui.modelNote.textContent = usable
-    ? `${dialectName}將使用「${ethnicity}」族級模型 ${model} 進行辨識。`
+    ? ""
     : `${ethnicity}目前無法使用語音辨識：${reason}。可改用看圖練習。`;
   ui.modelNote.dataset.blocked = usable ? "false" : "true";
 }

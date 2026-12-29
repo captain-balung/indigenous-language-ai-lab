@@ -45,7 +45,7 @@ body.is-playing .scene-body{margin-top:.75rem}
 /* 圖片載入前先給一個接近的比例當版位；載入後一律用圖自己的固有比例（見寬螢幕那段）。 */
 .stage__bg{display:block;width:100%;aspect-ratio:1000/700;object-fit:contain}
 
-.dialogue{position:absolute;left:.75rem;right:.75rem;bottom:.75rem;display:grid;grid-template-columns:104px minmax(0,1fr);gap:.15rem .85rem;align-items:start;overflow:hidden;padding:.6rem .9rem;border:3px solid var(--ink);border-radius:18px;background:rgba(255,253,245,.93);box-shadow:0 10px 22px rgba(37,49,84,.28)}
+.dialogue{position:static;display:grid;grid-template-columns:104px minmax(0,1fr);gap:.15rem .85rem;align-items:start;overflow:hidden;min-height:7.4rem;margin-top:.75rem;padding:.6rem .9rem;border:3px solid var(--ink);border-radius:18px;background:rgba(255,253,245,.96);box-shadow:0 6px 16px rgba(37,49,84,.16)}
 /* 立像當說話者指示，放在台詞左邊；放大尺寸讓角色表情與髮型清楚好辨識 */
 .stage.is-loading,.quest-scene.is-loading{position:relative}
 .stage.is-loading::before,.quest-scene.is-loading::before{content:"圖片載入中…";position:absolute;inset:0;z-index:1;display:grid;place-items:center;font-weight:900;color:rgba(37,49,84,.65);background:linear-gradient(135deg,#dff3ef,#fff);pointer-events:none}

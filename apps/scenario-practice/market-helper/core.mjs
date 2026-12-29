@@ -72,7 +72,7 @@ export function buildBrief(catalog, budget = BUDGET) {
   if (!list.length) return { ...BRIEF_PLACEHOLDER };
   const hasJin = (catalog ?? []).some((item) => item?.pricing?.kind === "jin");
   return {
-    scenario: `媽媽給你 ${budget} 元，先問完各樣商品的價錢，再依右側清單買齊（別超支）。`,
+    scenario: `媽媽給你 ${budget} 元，請先點選貨架商品用族語問價，再進入購買階段。`,
     mission: "",
     hint: hasJin ? "論斤品項一斤約 5 個，清單數量以「個」估算。" : ""
   };

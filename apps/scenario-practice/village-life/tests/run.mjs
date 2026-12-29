@@ -37,7 +37,7 @@ assert.ok(!appCode.includes("不計分"));
 assert.ok(!/任務關卡才用辨識與翻譯/.test(appCode));
 assert.ok(!/說完一句就翻成中文/.test(appCode));
 assert.ok(page.includes("正在確認翻譯與語音辨識服務"));
-assert.ok(appCode.includes("已載入 ${exchanges.length} 輪對話"), "載入成功要顯示輪數");
+assert.ok(appCode.includes("● 服務正常"), "載入成功要顯示簡化狀態「● 服務正常」");
 // STEP 1 不再選角色；對話只聽不說。
 assert.ok(!page.includes('id="role-picker"'), "不得再有角色選擇");
 assert.ok(!page.includes("你要回應誰？"));
@@ -106,8 +106,8 @@ assert.ok(page.includes('id="next"') && page.includes("下一步"), "下一步�
 assert.ok(page.includes('class="arrow"'), "任務另有下一關箭頭鈕");
 assert.ok(!page.includes("scene-stage") && !page.includes("scene-top"), "舊的場景版面已換掉");
 const stageStyle = read("apps/scenario-practice/village-life/styles.css");
-// 對話卡壓在場景上
-assert.ok(/\.dialogue\{[^}]*position:absolute[^}]*bottom:\.75rem/.test(stageStyle), "對話卡要壓在場景上");
+// 對話卡排在場景下方，避免覆蓋圖片下緣，並維持最小高度防跳版
+assert.ok(/\.dialogue\{[^}]*position:static[^}]*min-height:7\.4rem/.test(stageStyle), "對話卡要排在場景下方不遮圖");
 assert.ok(/\.dialogue\{[^}]*rgba\(255,253,245,\.9/.test(stageStyle), "對話卡要半透明才看得到場景");
 // 場景圖不拉伸、不裁切（教材三個主題比例略有不同：1000×700 與 1000×707）
 assert.ok(/\.stage__bg\{[^}]*object-fit:contain/.test(stageStyle), "場景圖不可裁切");

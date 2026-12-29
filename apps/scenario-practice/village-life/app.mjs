@@ -112,7 +112,7 @@ function setSubmitBusy(active, text = "確認中，請稍候…") {
   const showTypingBusy = active && ui.submit && !ui.submit.hidden;
   if (ui.submitBusy) ui.submitBusy.hidden = !active || showTypingBusy;
   if (ui.submitBusyText && text) ui.submitBusyText.textContent = text;
-  if (ui.submit) ui.submit.textContent = active ? text.replace(/，請稍候…$/, "…") : "送出這句";
+  if (ui.submit) ui.submit.textContent = active ? text : "送出這句";
   if (ui.answer) ui.answer.disabled = Boolean(active);
 }
 
@@ -344,7 +344,7 @@ function updateModelNote() {
   if (!ethnicity) { ui.modelNote.textContent = ""; return; }
   const { model, usable, reason } = asrStateFor(ethnicity);
   ui.modelNote.textContent = usable
-    ? `${selectedDialect?.name || "所選語言別"}將使用「${ethnicity}」族級模型 ${model} 進行辨識。打字作答不經過語音辨識。`
+    ? ""
     : `${ethnicity}目前無法使用語音辨識：${reason}。仍可打字作答。`;
   ui.modelNote.dataset.blocked = usable ? "false" : "true";
 }
@@ -501,7 +501,7 @@ function updateSceneNote() {
     ui.api.dataset.state = "fallback";
     return;
   }
-  ui.api.textContent = `● ${theme.name}：已載入 ${exchanges.length} 輪對話`;
+  ui.api.textContent = "● 服務正常";
   ui.api.dataset.state = "ok";
 }
 

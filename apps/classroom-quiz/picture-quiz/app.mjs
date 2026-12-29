@@ -142,7 +142,7 @@ function updateModelNote() {
   if (!ethnicity) { ui.modelNote.textContent = ""; return; }
   const { model, usable, reason } = asrStateFor(ethnicity);
   ui.modelNote.textContent = usable
-    ? `將使用「${ethnicity}」族級模型 ${model} 進行辨識。打字作答不經過語音辨識。`
+    ? ""
     : `${ethnicity}目前無法使用語音辨識：${reason}。仍可打字作答。`;
 }
 

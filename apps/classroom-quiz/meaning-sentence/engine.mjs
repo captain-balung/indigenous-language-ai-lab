@@ -91,7 +91,7 @@ function asrUsable(ethnicity) {
 
 async function init() {
   document.title = `${modeInfo.title}｜族語e樂園 AI 實驗室`;
-  ui.mission.textContent = `${modeInfo.track} · MISSION ${modeInfo.mission}`;
+  ui.mission.textContent = modeInfo.track;
   ui.title.textContent = modeInfo.title;
   ui.lead.textContent = modeInfo.lead;
   ui.ethnicity.insertAdjacentHTML("beforeend", ETHNICITIES.map((name) => `<option value="${name}">${name}</option>`).join(""));

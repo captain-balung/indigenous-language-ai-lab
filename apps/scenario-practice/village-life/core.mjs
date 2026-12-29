@@ -56,13 +56,18 @@ export function dialogueTheme(shard, key) {
     .map(mapTurn)
     .sort((a, b) => a.order - b.order)
     .map((turn) => {
-      // 秀姑巒阿美語「開學第一天」第 2、3 句說話者與頭像校正為 Kacaw（boy.png）
-      if (key === "lesson" && Number(shard?.dialectId) === 2 && (turn.order === 2 || turn.order === 3)) {
-        return {
-          ...turn,
-          speakerName: "Kacaw",
-          imageUrl: "https://web.klokah.tw/interact/hordequest/img/lesson/boy.png"
-        };
+      // 秀姑巒阿美語「開學第一天」：第 1 句為主角提問，第 2、3 句說話者與頭像校正為 Kacaw（boy.png）
+      if (key === "lesson" && Number(shard?.dialectId) === 2) {
+        if (turn.order === 1) {
+          return { ...turn, speakerName: "主角" };
+        }
+        if (turn.order === 2 || turn.order === 3) {
+          return {
+            ...turn,
+            speakerName: "Kacaw",
+            imageUrl: "https://web.klokah.tw/interact/hordequest/img/lesson/boy.png"
+          };
+        }
       }
       return turn;
     });
@@ -336,6 +341,10 @@ export function questWrongPersonLine(quest, targetId) {
 // 其餘文字逐字保留。第 3、4 關借東西不公布名字，改用通用的「同學」。
 // 找不到句子時維持原文，不猜名字。
 export function questTipsText(quest) {
+  // 婚禮第 2 關提示已完整寫在 questPromptText，不重複顯示。
+  if (quest?.themeKey === "find" && quest?.order === 2) {
+    return "";
+  }
   if (quest?.themeKey === "outside" && quest?.order === 1) {
     return "先問哥哥和朋友各自要買什麼。確認購物清單，他們沒有要買的，就是你要買的。點選你負責買的物品把它們放進購物籃吧！";
   }
@@ -498,7 +507,7 @@ export const QUEST_TARGET_NAMES = {
     1: { "target-1": "媽媽", "target-2": "哥哥", "target-3": "爸爸" },
     2: { "target-1": "姊姊", "target-2": "阿嬤", "target-3": "弟弟" },
     3: { "target-1": "弟弟", "target-2": "主角", "target-3": "媽媽" },
-    4: { "target-1": "主角", "target-2": "媽媽", "target-3": "爸爸" },
+    4: { "target-1": "阿嬤", "target-2": "媽媽", "target-3": "爸爸" },
   }
 };
 

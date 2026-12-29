@@ -93,7 +93,7 @@ function renderModelNote() {
     ui.modelNote.dataset.blocked = "true";
     return;
   }
-  ui.modelNote.textContent = `${ethnicity}：辨識時送出族級模型 ${model}。`;
+  ui.modelNote.textContent = "";
   ui.modelNote.removeAttribute("data-blocked");
 }
 

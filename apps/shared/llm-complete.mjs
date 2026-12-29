@@ -5,7 +5,7 @@
 
 export const DEFAULT_LLM_MODEL = "google/gemma-4-26B-A4B-it";
 export const LLM_COMPLETE_PATH = "/api/llm-complete";
-export const LLM_COMPLETE_TIMEOUT_MS = 35000;
+export const LLM_COMPLETE_TIMEOUT_MS = 15000;
 
 /**
  * @param {object} args
@@ -30,7 +30,7 @@ export async function complete({ system, user, model = DEFAULT_LLM_MODEL, url = 
       signal: controller.signal,
     });
   } catch (error) {
-    if (error?.name === "AbortError") throw new Error("LLM proxy 逾時");
+    if (error?.name === "AbortError") throw new Error("判定逾時，請重試");
     throw new Error(error?.message || "無法連線 LLM proxy");
   } finally {
     clearTimeout(timer);

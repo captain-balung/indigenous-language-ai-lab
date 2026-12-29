@@ -49,7 +49,7 @@ assert.deepEqual(pickRoundCatalog(onlyPlaceholder, { count: 3 }), []);
 
 const brief = buildBrief(catalog);
 assert.ok(brief.scenario.includes("媽媽給你 100 元"));
-assert.ok(brief.scenario.includes("右側清單"));
+assert.ok(brief.scenario.includes("問價"));
 assert.ok(!/盡量|最多/.test(brief.scenario + brief.mission + brief.hint));
 
 const list = shoppingList(catalog);

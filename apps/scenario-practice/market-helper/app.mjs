@@ -82,7 +82,7 @@ function setVendorBusy(active, vendorText = "老闆正在思考中…", inputTex
   if (ui.vendorThinkingText && vendorText) ui.vendorThinkingText.textContent = vendorText;
   if (ui.submitBusy) ui.submitBusy.hidden = !active || showTypingBusy;
   if (ui.submitBusyText && inputText) ui.submitBusyText.textContent = inputText;
-  if (ui.submit) ui.submit.textContent = active ? inputText.replace(/，請稍候…$/, "…") : "送出";
+  if (ui.submit) ui.submit.textContent = active ? inputText : "送出";
   if (ui.answer) ui.answer.disabled = Boolean(active);
 }
 
@@ -300,7 +300,7 @@ function updateModelNote() {
   const { model, usable, reason } = asrStateFor(ethnicity);
   const dialectName = selectedDialect?.name || "所選語言別";
   ui.modelNote.textContent = usable
-    ? `${dialectName}將使用「${ethnicity}」族級模型 ${model} 進行辨識。打字作答不經過語音辨識。`
+    ? ""
     : `${ethnicity}目前無法使用語音辨識：${reason}。仍可打字作答。`;
 }
 
@@ -1017,7 +1017,7 @@ async function submitTurn(epoch) {
     const quote = priceQuote(item, unlocks);
     const next = catalog.find((row) => !unlocks.asked.has(row.id));
     if (next) selectedItemId = next.id;
-    const reply = alignedReply ? `${alignedReply}（${item.chineseText}：${quote}）` : `${item.chineseText}？${quote}`;
+    const reply = alignedReply || `這項${item.chineseText}很新鮮喔，價格已標在貨架上了！`;
     setVendorReply(reply);
     recordTurnHistory({ phase: turnPhase, item, inputKind, indigenous, translation: historyTranslation, vendorReply: reply, ok: true });
     finishSpoken(epoch, { keepSelf: useVoice });
@@ -1025,8 +1025,7 @@ async function submitTurn(epoch) {
   }
   if (judged.intent === "price") {
     wrongCounts.set(key, 0);
-    const quote = priceQuote(item, unlocks);
-    const reply = alignedReply ? `${alignedReply}（${item.chineseText}：${quote}）` : `${item.chineseText}？${quote}`;
+    const reply = alignedReply || `這項${item.chineseText}很新鮮喔，價格已標在貨架上了！`;
     setVendorReply(reply);
     recordTurnHistory({ phase: turnPhase, item, inputKind, indigenous, translation: historyTranslation, vendorReply: reply, ok: true });
     finishSpoken(epoch, { keepSelf: useVoice });
