@@ -26,7 +26,8 @@ body.is-playing .scene-body{margin-top:.75rem}
 
 /* 場景面板比全站內容區更寬一點，不然 1040px 的上限會把場景壓得很小。
    用「左移 50% 再往回拉一半」置中，寬度不超過視窗。 */
-.scene{width:min(1900px,96vw);margin-left:50%;transform:translateX(-50%)}
+.scene{position:relative;overflow:hidden;width:min(1900px,96vw);margin-left:50%;transform:translateX(-50%)}
+.scene .history-drawer{position:absolute;top:0;right:0;bottom:0;height:auto;max-height:100%}
 /* 關卡計數／對話句數的膠囊不要被左側長標籤擠到斷行。 */
 .quiz-top>span{white-space:nowrap}
 .quest-toolbar{position:relative}

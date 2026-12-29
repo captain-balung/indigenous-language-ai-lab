@@ -78,9 +78,20 @@
 
 /* 場景比內容區更寬，貨架才站得住 */
 .scene {
+  position: relative;
+  overflow: hidden;
   width: min(1280px, 96vw);
   margin-left: 50%;
   transform: translateX(-50%);
+}
+
+.scene .history-drawer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  height: auto;
+  max-height: 100%;
 }
 
 .phase-pill {
