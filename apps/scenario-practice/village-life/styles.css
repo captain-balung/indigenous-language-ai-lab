@@ -306,10 +306,9 @@ ul.quest-shopping{margin:.2rem 0 1rem;padding-left:1.2rem;font-weight:800;line-h
   .stage{width:100%;max-width:1000px}
   .scene-side{width:100%;max-width:400px}
   .stage__bg{width:100%;height:auto;aspect-ratio:1000/700;object-fit:contain}
-  /* 尋找物品／戶外活動的任務卡不再壓在場景上；外框改掛在場景盒上，
-     維持原本「場景是一張卡」的樣子。 */
-  .quest-stage.is-static-board{border:0;background:none;overflow:visible}
-  .quest-stage.is-static-board .quest-scene{border:3px solid var(--ink);border-radius:24px;overflow:hidden}
+  /* 三個主題（開學／婚禮／週末）統一把外框與圓角直接掛在 .quest-scene 上，避免寬螢幕左右出現漸層留白 */
+  .quest-stage{border:0;background:none;overflow:visible}
+  .quest-stage .quest-scene{border:3px solid var(--ink);border-radius:24px;overflow:hidden}
   .dialogue__ab{font-size:1.65rem}
   .my-turn{padding:.85rem .95rem .95rem}
   .my-turn textarea{min-height:4rem}

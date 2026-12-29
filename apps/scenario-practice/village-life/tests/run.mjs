@@ -980,9 +980,8 @@ assert.ok(
   "任務卡不要再用 is-click-stage／is-static-board 疊回場景"
 );
 assert.ok(
-  appCode.includes('ui.questStage.classList.toggle("is-static-board", quest.themeKey !== "lesson")')
-    && stageStyle.includes(".quest-stage.is-static-board .quest-scene"),
-  "尋找物品與戶外活動仍要保留場景盒外框"
+  stageStyle.includes(".quest-stage .quest-scene"),
+  "三個主題統一使用場景盒外框"
 );
 // 原版要問到一次正確句子才顯示 respond-box／take-option／門。
 assert.ok(
