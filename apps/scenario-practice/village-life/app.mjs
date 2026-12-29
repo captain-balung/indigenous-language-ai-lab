@@ -190,7 +190,7 @@ function renderQuestHistory() {
       <div class="quest-history__meta">
         <span>${escapeHtml(item.who)}</span>
         <span>${escapeHtml(item.inputKind)}</span>
-        <span>${item.ok ? "○ 通過" : "✕ 再試"}</span>
+        <span class="quest-history__status ${item.ok ? "is-ok" : "is-retry"}"><i class="quest-history__dot" aria-hidden="true"></i>${item.ok ? "通過" : "再試"}</span>
       </div>
       <p class="quest-history__ab">${escapeHtml(formatGlottalDisplay(item.indigenous))}</p>
       ${item.translation ? `<p class="quest-history__zh">翻譯：${escapeHtml(item.translation)}</p>` : ""}

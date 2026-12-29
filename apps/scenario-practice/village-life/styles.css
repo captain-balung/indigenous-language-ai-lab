@@ -230,7 +230,15 @@ ul.quest-shopping{margin:.2rem 0 1rem;padding-left:1.2rem;font-weight:800;line-h
 .quest-history__list{list-style:none;margin:0;padding:0;display:grid;gap:.55rem}
 .quest-history__item{padding:.55rem .7rem;border:2px solid rgba(37,49,84,.25);border-radius:12px;background:#fff;font-size:.9rem;line-height:1.45}
 .quest-history__item[data-ok="true"]{border-color:#3e9b6d;background:#effaf3}
-.quest-history__meta{display:flex;gap:.45rem;flex-wrap:wrap;font-size:.8rem;font-weight:900;color:#4a5474}
+.quest-history__meta{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;font-size:.8rem;font-weight:900;color:#4a5474}
+.quest-history__status{display:inline-flex;align-items:center;gap:.35rem}
+.quest-history__status.is-ok{color:#1f6b4a}
+.quest-history__status.is-retry{color:#b83828}
+.quest-history__dot{position:relative;display:inline-block;width:12px;height:12px;flex:0 0 12px}
+.quest-history__status.is-ok .quest-history__dot{border-radius:50%;background:#26734d}
+.quest-history__status.is-retry .quest-history__dot::before,.quest-history__status.is-retry .quest-history__dot::after{content:"";position:absolute;top:50%;left:50%;width:12px;height:2.5px;border-radius:2px;background:#b83828}
+.quest-history__status.is-retry .quest-history__dot::before{transform:translate(-50%,-50%) rotate(45deg)}
+.quest-history__status.is-retry .quest-history__dot::after{transform:translate(-50%,-50%) rotate(-45deg)}
 .quest-history__ab{margin:.2rem 0 0;font-family:"Times New Roman",Times,serif;font-size:1.05rem;font-weight:900}
 .quest-history__zh{margin:.12rem 0 0;font-weight:700;color:#4a5474}
 .quest-history__empty{margin:0;font-weight:700;color:#5c6578}
