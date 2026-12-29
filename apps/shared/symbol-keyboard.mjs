@@ -25,6 +25,11 @@ const NAME_BY_CHAR = {
   "ʉ": "ʉ"
 };
 
+/** 純函式：輸入或貼上族語文字時，把 ASCII `'` 與彎曲撇號 `’`／`‘`／`‛` 統一轉為喉塞音 `ʼ`（U+02BC）。 */
+export function normalizeGlottalInput(value) {
+  return String(value ?? "").replace(/['‘’‛]/g, "\u02BC");
+}
+
 /** 純函式：顯示族語文字時把 U+02BC (ʼ) 與直立半形撇號 ' 轉為彎曲撇號 ’（U+2019），搭配 Times New Roman 顯示標準喉塞音。 */
 export function formatGlottalDisplay(value) {
   return String(value ?? "").replace(/[\u02BC']/g, "’");
@@ -79,6 +84,22 @@ export function mountSymbolKeyboard({ container, input, chars = SPECIAL_CHARS } 
     if (typeof input.setSelectionRange === "function") input.setSelectionRange(caret, caret);
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
+
+  // 鍵盤輸入 ' 或貼上彎曲撇號 ’ / ‘ / ‛ 時，即時轉為喉塞音 ʼ（U+02BC）並維持游標位置
+  if (typeof input.addEventListener === "function") {
+    input.addEventListener("input", (event) => {
+      if (event?.isComposing) return;
+      const raw = input.value;
+      const converted = normalizeGlottalInput(raw);
+      if (converted === raw) return;
+      const start = input.selectionStart;
+      const end = input.selectionEnd;
+      input.value = converted;
+      if (typeof input.setSelectionRange === "function" && Number.isFinite(start) && Number.isFinite(end)) {
+        input.setSelectionRange(start, end);
+      }
+    });
+  }
 
   input.parentElement.insertBefore(keyboard, input);
   return { keyboard };

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { SPECIAL_CHARS, formatGlottalDisplay, insertSymbol, mountSymbolKeyboard } from "../symbol-keyboard.mjs";
+import { SPECIAL_CHARS, formatGlottalDisplay, insertSymbol, mountSymbolKeyboard, normalizeGlottalInput } from "../symbol-keyboard.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
@@ -133,11 +133,12 @@ for (const relativePage of typingPages) {
 }
 const sharedCss = fs.readFileSync(path.join(root, "apps/basic-learning/body-parts-speaking/styles.css"), "utf8");
 assert.ok(sharedCss.includes(".symbol-keyboard"), "共用樣式要有鍵盤容器");
-assert.ok(/\.symbol-keyboard\{[^}]*display:grid[^}]*grid-auto-flow:column/.test(sharedCss), "七個符號按鈕要固定排成一列，不可換行");
+assert.ok(/\.symbol-keyboard\{[^}]*flex-wrap:nowrap/.test(sharedCss), "七個符號按鈕要固定排成一列，不可換行");
 assert.ok(/\.symbol-btn\{[^}]*min-height:2\.75rem/.test(sharedCss), "按鈕最小 44px 觸控尺寸");
 assert.ok(/\.symbol-btn:focus-visible\{/.test(sharedCss), "按鈕要有鍵盤焦點樣式");
 assert.ok(/prefers-reduced-motion: reduce\)\{[\s\S]*\.symbol-btn/.test(sharedCss), "動效要卡 reduced-motion");
 
+assert.equal(normalizeGlottalInput("ma'araw ’icep ‘a ‛o ʼi"), "ma\u02BCaraw \u02BCicep \u02BCa \u02BCo \u02BCi", "輸入 ' 或貼上 ’/‘/‛ 應轉為喉塞音 ʼ");
 assert.equal(formatGlottalDisplay("maʼi'’^"), "ma’i’’^", "顯示喉塞音時把 U+02BC 與半形撇號統一正規化為彎曲撇號 ’");
 assert.ok(/\.symbol-btn\{[^}]*font-family:"Times New Roman"/.test(sharedCss), "特殊符號按鈕必須強制使用 Times New Roman");
 
