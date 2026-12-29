@@ -501,15 +501,15 @@ function renderResultCard(result, reveal) {
   ui.result.dataset.state = result.type;
   const mark = (symbol, tone) => `<span class="result-mark result-mark--${tone}" aria-hidden="true">${symbol}</span>`;
   const headlines = {
-    exact: [`${mark("○", "ok")}通過`, result.translation ? "字面與教材一致。下方是系統懂成的中文。" : "與教材字面一致，沒有呼叫翻譯。"],
-    semantic: [`${mark("○", "ok")}通過`, "意思與教材相近。"],
-    word: [`${mark("○", "ok")}通過`, "關鍵單字正確，教材完整句如下。"],
+    exact: [`${mark("", "ok")}通過`, result.translation ? "字面與教材一致。下方是系統懂成的中文。" : "與教材字面一致，沒有呼叫翻譯。"],
+    semantic: [`${mark("", "ok")}通過`, "意思與教材相近。"],
+    word: [`${mark("", "ok")}通過`, "關鍵單字正確，教材完整句如下。"],
     retry: [`${mark("✕", "retry")}未過`, "這次和教材不相同。"],
     unavailable: ["不計分", result.timeout ? "判定逾時，請重試。" : "這題沒有完成判定，請稍後再試。"]
   };
   let [headline, detail] = headlines[result.type] || headlines.unavailable;
   if (result.fallbackNote) detail = result.fallbackNote;
-  if (result.mode === "reply" && result.type === "semantic") [headline, detail] = [`${mark("○", "ok")}通過`, "有答到問句。"];
+  if (result.mode === "reply" && result.type === "semantic") [headline, detail] = [`${mark("", "ok")}通過`, "有答到問句。"];
   if (result.mode === "reply" && result.type === "retry") [headline, detail] = [`${mark("✕", "retry")}未過`, "這次沒有答到問句。"];
   const question = round[index];
   const textbook = result.mode === "reply"

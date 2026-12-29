@@ -119,7 +119,7 @@ function setSubmitBusy(active, text = "確認中，請稍候…") {
 function showQuestFeedback(ok, message) {
   if (!ui.questFeedback) return;
   ui.questFeedback.dataset.state = ok ? "ok" : "wrong";
-  if (ui.questFeedbackMark) ui.questFeedbackMark.textContent = ok ? "○" : "✕";
+  if (ui.questFeedbackMark) ui.questFeedbackMark.textContent = ok ? "" : "✕";
   if (ui.questFeedbackText) ui.questFeedbackText.textContent = message || (ok ? "答對了！" : "答錯了，再試試看！");
   ui.questFeedback.hidden = false;
 }
