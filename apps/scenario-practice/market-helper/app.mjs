@@ -12,6 +12,7 @@ import {
 } from "./core.mjs";
 import { wireInputMode } from "../../shared/input-mode.mjs";
 import { formatGlottalDisplay } from "../../shared/symbol-keyboard.mjs";
+import { judgeMarkSvg } from "../../shared/judge-mark.mjs";
 import { createRecordingStore, mountSelfPlayback } from "../../shared/question-session.mjs";
 
 const $ = (selector) => document.querySelector(selector);
@@ -104,10 +105,14 @@ function setVendorReply(reply) {
   ui.vendorSay.textContent = reply;
 }
 
-function setCheckoutFeedback(text) {
+function setCheckoutFeedback(text, ok = null) {
   if (!ui.checkoutFeedback) return;
   ui.checkoutFeedback.hidden = false;
-  ui.checkoutFeedback.textContent = text;
+  if (ok === null) {
+    ui.checkoutFeedback.textContent = text;
+  } else {
+    ui.checkoutFeedback.innerHTML = `<span class="checkout-feedback__row">${judgeMarkSvg(ok, 16)}<span>${escapeHtml(text)}</span></span>`;
+  }
 }
 
 /** 已用族語提到所選貨品時，機器翻譯的錯誤品名不可蓋過正確貨名。 */
@@ -1127,7 +1132,7 @@ ui.checkout.addEventListener("click", () => {
   if (!cartPieceCount(cart) || pending) return;
   const outcome = judgeCheckout(catalog, cart);
   if (outcome.code !== "win") {
-    setCheckoutFeedback(`✕ ${outcome.headline}：${outcome.detail}`);
+    setCheckoutFeedback(`${outcome.headline}：${outcome.detail}`, false);
     setVendorReply(`${outcome.headline}！${outcome.detail}`);
     return;
   }

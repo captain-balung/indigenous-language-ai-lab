@@ -222,9 +222,10 @@ ul.quest-shopping{margin:.2rem 0 1rem;padding-left:1.2rem;font-weight:800;line-h
 .quest-feedback[hidden]{display:none}
 .quest-feedback[data-state="ok"]{background:#e2f7eb;border-color:#26734d;color:#185235}
 .quest-feedback[data-state="wrong"]{background:#ffe5e1;border-color:#b83828;color:#7f1f14}
-.quest-feedback__mark{display:grid;place-items:center;width:1.6rem;height:1.6rem;flex:0 0 auto;border-radius:50%;font-family:system-ui,-apple-system,"PingFang TC",sans-serif;font-size:1.45rem;font-weight:900;line-height:1;background:transparent}
-.quest-feedback[data-state="ok"] .quest-feedback__mark{border:3.5px solid currentColor}
-.quest-feedback[data-state="wrong"] .quest-feedback__mark{border:0}
+.quest-feedback__mark{display:grid;place-items:center;width:22px;height:22px;flex:0 0 22px}
+.judge-mark{display:block;flex:0 0 auto}
+.judge-mark--ok{color:#185235}
+.judge-mark--retry{color:#b83828}
 @keyframes quest-feedback-pop{0%{opacity:0;transform:translateY(-4px) scale(.97)}100%{opacity:1;transform:none}}
 /* 抽屜內的對話與輸入紀錄清單 */
 .quest-history__list{list-style:none;margin:0;padding:0;display:grid;gap:.55rem}
@@ -232,13 +233,8 @@ ul.quest-shopping{margin:.2rem 0 1rem;padding-left:1.2rem;font-weight:800;line-h
 .quest-history__item[data-ok="true"]{border-color:#3e9b6d;background:#effaf3}
 .quest-history__meta{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;font-size:.8rem;font-weight:900;color:#4a5474}
 .quest-history__status{display:inline-flex;align-items:center;gap:.35rem}
-.quest-history__status.is-ok{color:#1f6b4a}
+.quest-history__status.is-ok{color:#185235}
 .quest-history__status.is-retry{color:#b83828}
-.quest-history__dot{position:relative;display:inline-block;width:12px;height:12px;flex:0 0 12px}
-.quest-history__status.is-ok .quest-history__dot{border-radius:50%;background:#26734d}
-.quest-history__status.is-retry .quest-history__dot::before,.quest-history__status.is-retry .quest-history__dot::after{content:"";position:absolute;top:50%;left:50%;width:12px;height:2.5px;border-radius:2px;background:#b83828}
-.quest-history__status.is-retry .quest-history__dot::before{transform:translate(-50%,-50%) rotate(45deg)}
-.quest-history__status.is-retry .quest-history__dot::after{transform:translate(-50%,-50%) rotate(-45deg)}
 .quest-history__ab{margin:.2rem 0 0;font-family:"Times New Roman",Times,serif;font-size:1.05rem;font-weight:900}
 .quest-history__zh{margin:.12rem 0 0;font-weight:700;color:#4a5474}
 .quest-history__empty{margin:0;font-weight:700;color:#5c6578}

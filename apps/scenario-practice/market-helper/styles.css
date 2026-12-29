@@ -36,6 +36,25 @@
   display: none !important;
 }
 
+.judge-mark {
+  display: block;
+  flex: 0 0 auto;
+}
+
+.judge-mark--ok {
+  color: #185235;
+}
+
+.judge-mark--retry {
+  color: #b83828;
+}
+
+.checkout-feedback__row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
 .history-item__zhblock {
   margin-top: 0.35rem;
 }

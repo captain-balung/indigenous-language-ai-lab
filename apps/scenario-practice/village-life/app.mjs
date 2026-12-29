@@ -15,6 +15,7 @@ import {
 import { judgeAiMeaning } from "./semantic-judge.mjs";
 import { wireInputMode } from "../../shared/input-mode.mjs";
 import { formatGlottalDisplay } from "../../shared/symbol-keyboard.mjs";
+import { judgeMarkSvg } from "../../shared/judge-mark.mjs";
 
 const $ = (selector) => document.querySelector(selector);
 const ui = {
@@ -119,7 +120,7 @@ function setSubmitBusy(active, text = "確認中，請稍候…") {
 function showQuestFeedback(ok, message) {
   if (!ui.questFeedback) return;
   ui.questFeedback.dataset.state = ok ? "ok" : "wrong";
-  if (ui.questFeedbackMark) ui.questFeedbackMark.textContent = ok ? "" : "✕";
+  if (ui.questFeedbackMark) ui.questFeedbackMark.innerHTML = judgeMarkSvg(ok, 22);
   if (ui.questFeedbackText) ui.questFeedbackText.textContent = message || (ok ? "答對了！" : "答錯了，再試試看！");
   ui.questFeedback.hidden = false;
 }
@@ -190,7 +191,7 @@ function renderQuestHistory() {
       <div class="quest-history__meta">
         <span>${escapeHtml(item.who)}</span>
         <span>${escapeHtml(item.inputKind)}</span>
-        <span class="quest-history__status ${item.ok ? "is-ok" : "is-retry"}"><i class="quest-history__dot" aria-hidden="true"></i>${item.ok ? "通過" : "再試"}</span>
+        <span class="quest-history__status ${item.ok ? "is-ok" : "is-retry"}">${judgeMarkSvg(item.ok, 14)}${item.ok ? "通過" : "再試"}</span>
       </div>
       <p class="quest-history__ab">${escapeHtml(formatGlottalDisplay(item.indigenous))}</p>
       ${item.translation ? `<p class="quest-history__zh">翻譯：${escapeHtml(item.translation)}</p>` : ""}
