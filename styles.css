@@ -73,7 +73,8 @@ h1 span { color: var(--orange-dark); text-shadow: 3px 3px 0 #fff; }
 .category-nav { display: grid; grid-template-columns: repeat(5, 1fr); gap: .65rem; }
 .category-pill { --accent: var(--green); display: flex; align-items: center; gap: .55rem; min-width: 0; padding: .65rem .7rem; border: 2px solid var(--ink); border-radius: 16px; background: #fff; text-decoration: none; transition: transform .2s ease, background .2s ease; }
 .category-pill:hover { transform: translateY(-3px) rotate(-1deg); background: color-mix(in srgb, var(--accent) 14%, white); }
-.category-pill > img { width: 36px; height: 36px; object-fit: contain; flex: 0 0 auto; }
+.category-pill > img { width: 36px; height: 36px; object-fit: contain; flex: 0 0 auto; border-radius: 50%; background: linear-gradient(110deg, #edf2f7 8%, #f7fafc 18%, #edf2f7 33%); background-size: 200% 100%; animation: pill-icon-skeleton 1.4s linear infinite; }
+@keyframes pill-icon-skeleton { to { background-position-x: -200%; } }
 .category-pill strong, .category-pill small { display: block; line-height: 1.25; white-space: nowrap; }
 .category-pill strong { font-size: .87rem; } .category-pill small { color: var(--muted); font-size: .68rem; }
 

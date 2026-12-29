@@ -14,7 +14,7 @@ assert.ok(page.includes('lang="zh-Hant"'));
 assert.ok(page.includes('<h1 id="page-title">十二年國教</h1>'));
 assert.ok(page.includes("<title>十二年國教｜族語e樂園 AI 實驗室</title>"));
 assert.ok(!page.includes("翻譯（十二年國教）"));
-assert.ok(page.includes("課堂測驗 · MISSION 06"));
+assert.ok(page.includes(">課堂測驗</p>"));
 assert.ok(!page.includes('id="answer-mode-wrap"') && !page.includes('id="answer-mode"'));
 assert.ok(page.includes('id="input-mode-toggle"'));
 assert.ok(page.includes('id="panel-compose"') && page.includes('id="panel-speech"'));

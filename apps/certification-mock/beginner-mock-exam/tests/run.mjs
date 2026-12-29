@@ -519,7 +519,7 @@ assert.ok(page.indexOf('href="/apps/basic-learning/body-parts-practice/styles.cs
 assert.ok(!page.includes('href="styles.css"'));
 assert.ok(!page.includes('src="app.mjs"'));
 assert.ok(page.includes('href="/"'), "必須有返回 AI 實驗室的連結");
-assert.ok(page.includes("認證模擬 · MISSION 01"), "hero 標籤是分類內的卡片序號");
+assert.ok(page.includes("<p>認證模擬</p>"), "hero 標籤只留分類名稱");
 assert.ok(page.includes("初級口說模擬站"), "標題必須是初級口說模擬站");
 assert.ok(page.includes('class="task-brief"') && page.includes("怎麼玩"), "setup 必須有遊玩說明");
 assert.ok(page.includes("全部做完後一次看結果"), "setup 必須說明整卷後才看結果");

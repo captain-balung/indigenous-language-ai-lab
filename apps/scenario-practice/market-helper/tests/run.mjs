@@ -49,11 +49,7 @@ assert.deepEqual(pickRoundCatalog(onlyPlaceholder, { count: 3 }), []);
 
 const brief = buildBrief(catalog);
 assert.ok(brief.scenario.includes("媽媽給你 100 元"));
-assert.ok(brief.mission.includes("購物清單"));
-for (const item of catalog) {
-  assert.ok(brief.scenario.includes(item.chineseText), item.chineseText);
-  assert.ok(brief.mission.includes(item.chineseText), item.chineseText);
-}
+assert.ok(brief.scenario.includes("右側清單"));
 assert.ok(!/盡量|最多/.test(brief.scenario + brief.mission + brief.hint));
 
 const list = shoppingList(catalog);
@@ -69,7 +65,7 @@ unlocks = unlockPrice(unlocks, jinItem.id);
 unlocks = unlockDetail(unlocks, jinItem.id);
 assert.ok(priceQuote(jinItem, unlocks).includes("5 個"));
 assert.ok(priceQuote(jinItem, unlocks).includes("平均每個 10 元"), "論斤賣要說明換算成每個的價格");
-assert.ok(brief.hint.includes("論斤計價"), "清單有論斤品項時要提示計價方式");
+assert.ok(brief.hint.includes("一斤約 5 個"), "清單有論斤品項時要提示換算數量");
 
 let cart = emptyCart();
 assert.equal(judgeCheckout(catalog, cart).code, "tooFew");
@@ -218,7 +214,7 @@ const appSource = read("apps/scenario-practice/market-helper/app.mjs");
 const appCode = stripComments(appSource);
 
 assert.ok(page.includes("市場小幫手"));
-assert.ok(page.includes("情境應用 · MISSION 02"));
+assert.ok(page.includes("<p>情境應用</p>"));
 assert.ok(page.includes('class="task-brief"') && page.includes("怎麼玩"));
 assert.ok(page.includes('id="input-mode-toggle"') && page.includes('id="input-type"') && page.includes('id="input-voice"'));
 assert.ok(page.includes('id="history-panel" class="history-drawer"') && page.includes('id="history-list"') && page.includes('id="history-toggle"') && page.includes('id="history-count"'), "要有右側浮動抽屜式的對話與輸入紀錄與筆數徽章");
@@ -252,7 +248,7 @@ assert.ok(appCode.includes("named.ok || itemMentioned"), "已用族語提到貨�
 assert.ok(appCode.includes("recordTurnHistory"), "需記錄過去輸入內容");
 assert.ok(appCode.includes("hintForAttempts"), "需依錯誤次數顯示提示與正答");
 assert.ok(appCode.includes("judgeStallUtterance"));
-assert.ok(appCode.includes("語意使用 vLLM AI 判別"));
+assert.ok(appCode.includes("● 服務正常"));
 assert.ok(!page.includes("能便宜一點嗎"));
 assert.ok(page.includes("一斤大約幾個？"));
 assert.ok(appCode.includes("ui.setup.hidden = true"));

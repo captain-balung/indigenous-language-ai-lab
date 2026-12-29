@@ -108,10 +108,10 @@ assert.equal(MODES.retell.title, "跟唸");
 assert.equal(MODES.retell.track, "基礎學習");
 assert.equal(MODES.retell.mission, "01");
 assert.ok(app.includes("${modeInfo.track}"));
-assert.ok(pages.oral.includes("發音測驗") && pages.oral.includes("MISSION 01"));
-assert.ok(pages.compose.includes("MISSION 02"));
-assert.ok(pages.reply.includes("問答測驗") && pages.reply.includes("MISSION 03"));
-assert.ok(pages.retell.includes("跟唸") && pages.retell.includes("基礎學習 · MISSION 01"));
+assert.ok(pages.oral.includes("發音測驗") && pages.oral.includes(">課堂測驗</p>"));
+assert.ok(pages.compose.includes(">課堂測驗</p>"));
+assert.ok(pages.reply.includes("問答測驗") && pages.reply.includes(">課堂測驗</p>"));
+assert.ok(pages.retell.includes("跟唸") && pages.retell.includes(">基礎學習</p>"));
 
 console.log("PASS: classroom quiz compose, retell, reply, oral round size, no storage");
 

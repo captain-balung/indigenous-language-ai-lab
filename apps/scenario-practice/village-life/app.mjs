@@ -36,7 +36,7 @@ const ui = {
   questOffer: $("#quest-offer"), startQuest: $("#start-quest"), toQuest: $("#to-quest"),
   toDialogue: $("#to-dialogue"), questLevels: $("#quest-levels"),
   quest: $("#quest"), questLabel: $("#quest-label"), questCount: $("#quest-count"),
-  questBack: $("#quest-back"), questProgress: $("#quest-progress"),
+  questBack: $("#quest-back"), questBackSetup: $("#quest-back-setup"), questProgress: $("#quest-progress"),
   questHint: $("#quest-hint"), questHintBox: $("#quest-hint-box"), questHintWords: $("#quest-hint-words"),
   questBody: $("#quest-body"), questSide: $("#quest-side"), questGoal: $("#quest-goal"),
   questFeedback: $("#quest-feedback"), questFeedbackMark: $("#quest-feedback-mark"), questFeedbackText: $("#quest-feedback-text"),
@@ -109,9 +109,11 @@ function setPlayingMode(on) {
 }
 
 function setSubmitBusy(active, text = "確認中，請稍候…") {
-  if (ui.submitBusy) ui.submitBusy.hidden = !active;
+  const showTypingBusy = active && ui.submit && !ui.submit.hidden;
+  if (ui.submitBusy) ui.submitBusy.hidden = !active || showTypingBusy;
   if (ui.submitBusyText && text) ui.submitBusyText.textContent = text;
-  if (ui.submit) ui.submit.textContent = active ? "確認中…" : "送出這句";
+  if (ui.submit) ui.submit.textContent = active ? text.replace(/，請稍候…$/, "…") : "送出這句";
+  if (ui.answer) ui.answer.disabled = Boolean(active);
 }
 
 function showQuestFeedback(ok, message) {
@@ -141,9 +143,15 @@ function formatReplyBlock({ speaker = "", indigenous = "", chinese = "", extraNo
   const zhBtn = hasZh
     ? `<button type="button" class="zh-toggle" data-zh-toggle aria-expanded="false" aria-label="顯示或隱藏中文翻譯">中</button>`
     : "";
-  const ab = indigenous
-    ? `<span class="quest-reply__ab-row"><span class="quest-reply__ab indigenous-text">${escapeHtml(formatGlottalDisplay(indigenous))}</span>${zhBtn}</span>`
-    : zhBtn;
+  let ab = zhBtn;
+  if (indigenous) {
+    const formatted = escapeHtml(formatGlottalDisplay(indigenous));
+    const match = formatted.match(/^(.*?\s)?(\S+)$/);
+    const inner = match && zhBtn
+      ? `${match[1] || ""}<span class="quest-reply__tail">${match[2]}${zhBtn}</span>`
+      : `${formatted}${zhBtn}`;
+    ab = `<span class="quest-reply__ab-row"><span class="quest-reply__ab indigenous-text">${inner}</span></span>`;
+  }
   const zh = hasZh ? `<span class="quest-reply__zh" hidden>（${escapeHtml(chinese)}）</span>` : "";
   const note = extraNote ? `<span class="quest-reply__note">${escapeHtml(extraNote)}</span>` : "";
   return `<span class="quest-reply__line">${head}${ab}${zh}${note}</span>`;
@@ -299,28 +307,26 @@ async function init() {
 }
 
 async function verifyServices() {
-  const notes = [];
+  const issues = [];
   try {
     const ids = await fetchLiveAsrDialects();
     if (!ids) throw new Error();
     asrAudit = auditAsrModels(ASR_MODELS, ids);
-    notes.push(asrAudit.consistent ? "語音辨識服務已連線" : `語音辨識服務已連線；${asrAudit.unavailable.length} 個族別暫時無法辨識`);
+    if (!asrAudit.consistent) issues.push(`語音辨識部分族別暫不可用（${asrAudit.unavailable.length} 個）`);
   } catch {
     asrAudit = null;
-    notes.push("語音辨識即時清單暫時無法取得，改以內建對照表送出");
+    issues.push("語音辨識即時清單暫時無法取得");
   }
   try {
     const response = await fetch("https://ai3.iformosa.com.tw/formosan_ai/api.php?action=translate_languages", { signal: AbortSignal.timeout(12000) });
     const body = await response.json();
     if (!response.ok || body.ok !== true || !Array.isArray(body.data?.language_codes)) throw new Error();
-    notes.push(`翻譯服務已驗證 ${body.data.language_codes.length} 個語言代碼`);
   } catch {
-    notes.push("翻譯即時清單暫時無法取得，送出時再試");
+    issues.push("翻譯即時清單暫時無法取得");
   }
-  notes.push("語意使用 vLLM AI 判別");
-  // 不附加「先聽再說／不計分」這類流程說明。
-  ui.api.textContent = `● ${notes.join("；")}`;
-  ui.api.dataset.state = asrAudit?.consistent ? "ok" : "fallback";
+  const healthy = issues.length === 0;
+  ui.api.textContent = healthy ? "● 服務正常" : `● ${issues.join("；")}`;
+  ui.api.dataset.state = healthy ? "ok" : "fallback";
   // 服務檢查可能晚於教材載入回來，這時要讓「已載入幾輪對話」的訊息贏。
   if (shard) updateSceneNote();
   updateStart();
@@ -389,10 +395,12 @@ function syncInputPanel() {
   if (!ready || inputMode?.mode() === "voice") {
     ui.submit.hidden = true;
     ui.submit.disabled = true;
+    if (ui.answer) ui.answer.disabled = pending;
     return;
   }
   ui.submit.hidden = false;
   ui.submit.disabled = pending || !inputReady();
+  if (ui.answer) ui.answer.disabled = pending;
 }
 
 ui.ethnicity.addEventListener("change", () => {
@@ -721,6 +729,7 @@ ui.toQuest.addEventListener("click", () => startQuest());
 ui.toDialogue.addEventListener("click", backToDialogue);
 ui.startQuest.addEventListener("click", startQuest);
 ui.questBack.addEventListener("click", backToDialogue);
+ui.questBackSetup?.addEventListener("click", showSetup);
 
 function currentQuest() {
   return quests[questIndex] ?? null;
@@ -748,7 +757,7 @@ function resetQuestRun() {
     ? (quest.goal.choices ?? []).map((text, index) => ({ id: `card-${index}`, text: String(text) }))
     : [];
   questState = {
-    learned: [], placed: {}, cardAt: {}, cards, selectedCard: null,
+    learned: [], clicked: [], placed: {}, cardAt: {}, cards, selectedCard: null,
     taken: [], picked: null, done: false, failures: 0, buylistOpen: true,
     optionOrder: quest?.goal?.kind === "select"
       ? shuffledOptions(questOptions(quest).map((option) => option.id))
@@ -1429,6 +1438,9 @@ function selectTarget(targetId) {
     renderNameTagsPanel(quest);
   }
   if (questTarget !== targetId && ui.answer) ui.answer.value = "";
+  if (questState && Array.isArray(questState.clicked) && !questState.clicked.includes(targetId)) {
+    questState.clicked.push(targetId);
+  }
   questTarget = targetId;
   syncTargetLooks();
   ui.questSpeaker.textContent = "任務";
@@ -1436,6 +1448,11 @@ function selectTarget(targetId) {
   clearQuestFeedback();
   syncQuestMarks();
   syncInputPanel();
+  if (quest.themeKey === "find" && quest.order === 4
+    && (questState?.clicked?.length ?? 0) >= (quest.targets ?? []).length
+    && !(questState?.learned?.length)) {
+    setQuestNudge("點點看畫面，哥哥會藏在哪裡呢？");
+  }
   focusQuestInput();
   revealQuestInput();
 }

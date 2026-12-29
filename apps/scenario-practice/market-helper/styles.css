@@ -128,10 +128,10 @@
 }
 
 .brief {
-  margin: 1rem 0 0;
-  padding: 0.85rem 1rem;
+  margin: 0.65rem 0 0;
+  padding: 0.6rem 0.9rem;
   border: 3px solid var(--ink);
-  border-radius: 18px;
+  border-radius: 16px;
   background: #fff8e6;
 }
 
@@ -167,8 +167,8 @@
 
 .stall-layout {
   display: grid;
-  gap: 1.2rem;
-  margin-top: 1.2rem;
+  gap: 0.9rem;
+  margin-top: 0.75rem;
   align-items: start;
 }
 
@@ -202,11 +202,11 @@
 }
 
 .stall-stage__body {
-  padding: 1.1rem 1.15rem 1.25rem;
+  padding: 0.8rem 0.95rem 0.95rem;
 }
 
 .stall-kicker {
-  margin: 0 0 0.75rem;
+  margin: 0 0 0.5rem;
   font-weight: 900;
   letter-spacing: 0.08em;
   font-size: 0.8rem;
@@ -216,8 +216,8 @@
 .product-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 0.75rem;
-  margin-bottom: 1rem;
+  gap: 0.65rem;
+  margin-bottom: 0.75rem;
 }
 
 @media (max-width: 560px) {
@@ -229,9 +229,9 @@
 .product-card {
   display: grid;
   justify-items: center;
-  gap: 0.4rem;
+  gap: 0.35rem;
   min-height: 0;
-  padding: 0.85rem 0.6rem 0.95rem;
+  padding: 0.65rem 0.5rem 0.75rem;
   text-align: center;
   background: #fff;
   border: 3px solid var(--ink);
@@ -261,12 +261,18 @@
 
 .product-card__img,
 .product-card__art {
-  width: 96px;
-  height: 96px;
+  width: 88px;
+  height: 88px;
   object-fit: contain;
   border-radius: 16px;
   border: 3px solid var(--ink);
-  background: linear-gradient(135deg, #dff3ef, #fff);
+  background: linear-gradient(110deg, #edf2f7 8%, #f7fafc 18%, #edf2f7 33%);
+  background-size: 200% 100%;
+  animation: product-skeleton 1.4s linear infinite;
+}
+
+@keyframes product-skeleton {
+  to { background-position-x: -200%; }
 }
 
 .product-card__art {
@@ -279,11 +285,12 @@
 }
 
 .product-card__price {
+  margin-top: 0.1rem;
   font-size: 0.82rem;
   font-weight: 800;
-  line-height: 1.35;
+  line-height: 1.45;
   color: #5c6578;
-  min-height: 2.4em;
+  min-height: 2.9em;
 }
 
 .product-card.is-known .product-card__price {
@@ -293,10 +300,11 @@
 .vendor-board {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 0.55rem 0.85rem;
-  align-items: start;
-  margin: 0 0 1rem;
-  padding: 0.85rem 1rem;
+  gap: 0.45rem 0.8rem;
+  align-items: center;
+  min-height: 4.3rem;
+  margin: 0 0 0.75rem;
+  padding: 0.7rem 0.95rem;
   border: 3px solid var(--ink);
   border-radius: 18px;
   background: rgba(255, 253, 245, 0.95);
@@ -617,10 +625,13 @@
 }
 
 .vendor-thinking {
+  grid-column: 2;
   display: inline-flex;
   align-items: center;
   gap: 0.55rem;
+  font-size: 1.05rem;
   font-weight: 900;
+  line-height: 1.4;
   color: #744a00;
 }
 

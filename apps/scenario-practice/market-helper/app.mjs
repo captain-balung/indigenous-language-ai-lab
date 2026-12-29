@@ -76,12 +76,14 @@ let selfPlayback = null;
 let draggedItemId = null;
 
 function setVendorBusy(active, vendorText = "老闆正在思考中…", inputText = "確認中，請稍候…") {
+  const showTypingBusy = active && ui.submit && !ui.submit.hidden;
   ui.vendorBoard?.classList.toggle("is-thinking", Boolean(active));
   if (ui.vendorThinking) ui.vendorThinking.hidden = !active;
   if (ui.vendorThinkingText && vendorText) ui.vendorThinkingText.textContent = vendorText;
-  if (ui.submitBusy) ui.submitBusy.hidden = !active;
+  if (ui.submitBusy) ui.submitBusy.hidden = !active || showTypingBusy;
   if (ui.submitBusyText && inputText) ui.submitBusyText.textContent = inputText;
-  if (ui.submit) ui.submit.textContent = active ? "確認中…" : "送出";
+  if (ui.submit) ui.submit.textContent = active ? inputText.replace(/，請稍候…$/, "…") : "送出";
+  if (ui.answer) ui.answer.disabled = Boolean(active);
 }
 
 function zhToggleButton(label = "顯示或隱藏中文翻譯") {
@@ -259,15 +261,15 @@ async function loadDatasetIndex() {
 }
 
 async function verifyServices() {
-  const notes = [];
+  const issues = [];
   try {
     const ids = await fetchLiveAsrDialects();
     if (!ids) throw new Error();
     asrAudit = auditAsrModels(ASR_MODELS, ids);
-    notes.push(asrAudit.consistent ? "語音辨識服務已連線" : `語音辨識服務已連線；${asrAudit.unavailable.length} 個族別暫時無法辨識`);
+    if (!asrAudit.consistent) issues.push(`語音辨識部分族別暫不可用（${asrAudit.unavailable.length} 個）`);
   } catch {
     asrAudit = null;
-    notes.push("語音辨識即時清單暫時無法取得，改以內建對照表送出");
+    issues.push("語音辨識即時清單暫時無法取得");
   }
   try {
     const response = await fetch("https://ai3.iformosa.com.tw/formosan_ai/api.php?action=translate_languages", {
@@ -276,13 +278,12 @@ async function verifyServices() {
     const body = await response.json();
     if (!response.ok || body.ok !== true || !Array.isArray(body.data?.language_codes)) throw new Error();
     translationCodes = new Set(body.data.language_codes);
-    notes.push(`翻譯服務已驗證 ${translationCodes.size} 個語言代碼`);
   } catch {
-    notes.push("翻譯即時清單暫時無法取得，送出時再試");
+    issues.push("翻譯即時清單暫時無法取得");
   }
-  notes.push("語意使用 vLLM AI 判別");
-  ui.api.textContent = `● ${notes.join("；")}`;
-  ui.api.dataset.state = asrAudit?.consistent ? "ok" : "fallback";
+  const healthy = issues.length === 0;
+  ui.api.textContent = healthy ? "● 服務正常" : `● ${issues.join("；")}`;
+  ui.api.dataset.state = healthy ? "ok" : "fallback";
   updateStart();
 }
 
@@ -309,7 +310,8 @@ function updateStart() {
 
 function applyBrief(brief) {
   ui.scenarioText.textContent = brief.scenario;
-  ui.missionText.textContent = brief.mission;
+  ui.missionText.textContent = brief.mission || "";
+  ui.missionText.hidden = !brief.mission;
   ui.hintText.textContent = brief.hint;
   ui.hintText.hidden = !brief.hint;
 }
@@ -432,10 +434,12 @@ function updateSubmit() {
   if (inputMode?.mode() === "voice") {
     ui.submit.hidden = true;
     ui.submit.disabled = true;
+    if (ui.answer) ui.answer.disabled = pending;
     return;
   }
   ui.submit.hidden = false;
   ui.submit.disabled = pending || !selectedItemId || !ui.answer.value.trim();
+  if (ui.answer) ui.answer.disabled = pending;
 }
 
 ui.ethnicity.addEventListener("change", () => {
@@ -470,7 +474,7 @@ async function loadPool() {
     if (selectedDialect !== dialect) return;
     dialectPool = Array.isArray(shard.items) ? shard.items : [];
     if (dialectPool.length < ROUND_SIZE) throw new Error("可賣貨品不足");
-    ui.api.textContent = `● 已載入 ${dialectPool.length} 種可賣植物詞（每局隨機 ${ROUND_SIZE} 種）；語意使用 vLLM AI 判別`;
+    ui.api.textContent = `● 服務正常（已載入 ${dialectPool.length} 種品項）`;
     ui.api.dataset.state = "ok";
   } catch (error) {
     if (selectedDialect !== dialect) return;
@@ -717,8 +721,8 @@ function renderCart() {
   }
   if (ui.basketDropHint) {
     ui.basketDropHint.textContent = cart.length
-      ? "可繼續拖曳商品進籃子，或按 − / + 調整數量"
-      : "拖曳左側貨架商品到籃子裡";
+      ? "點 − / + 調整數量"
+      : "把商品放進菜籃";
   }
   if (!cart.length) {
     ui.cartList.innerHTML = "<li class=\"cart-empty\">籃子還是空的</li>";

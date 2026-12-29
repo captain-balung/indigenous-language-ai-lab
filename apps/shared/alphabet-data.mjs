@@ -7,7 +7,18 @@ const LEVEL = 1;
 export async function loadShard(dialectId, fetchImpl = fetch) {
   const response = await fetchImpl(`/data/alphabet/dialects/${Number(dialectId)}.json`);
   if (!response.ok) throw new Error("教材載入失敗");
-  return response.json();
+  const shard = await response.json();
+  // 原站秀姑巒阿美語字母表順序：a e i o : c d ...（冒號在第 5 位，o 之後）
+  const lessons = shard?.levels?.[0]?.lessons;
+  if (Number(dialectId) === 2 && Array.isArray(lessons)) {
+    const colonIdx = lessons.findIndex((item) => item?.title === ":");
+    const oIdx = lessons.findIndex((item) => item?.title === "o");
+    if (colonIdx > oIdx + 1 && oIdx >= 0) {
+      const [colon] = lessons.splice(colonIdx, 1);
+      lessons.splice(oIdx + 1, 0, colon);
+    }
+  }
+  return shard;
 }
 
 export function letterImage(dialectId, alphabetId) {

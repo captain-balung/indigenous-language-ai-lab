@@ -12,7 +12,7 @@ const app = read("apps/classroom-quiz/picture-quiz/app.mjs");
 
 assert.ok(page.includes('lang="zh-Hant"'));
 assert.ok(page.includes("看圖測驗"));
-assert.ok(page.includes("課堂測驗 · MISSION 04"));
+assert.ok(page.includes("<p>課堂測驗</p>"));
 assert.ok(page.includes("用自己的話描述這些圖"));
 assert.ok(page.includes('id="picture-grid"'));
 assert.ok(page.includes("CC BY-NC-SA 4.0"));

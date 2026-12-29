@@ -54,7 +54,18 @@ export function dialogueTheme(shard, key) {
   const turns = (theme?.turns ?? [])
     .filter((turn) => turn?.audioUrl && turn?.indigenousText && turn?.chineseText && turn?.speaker)
     .map(mapTurn)
-    .sort((a, b) => a.order - b.order);
+    .sort((a, b) => a.order - b.order)
+    .map((turn) => {
+      // 秀姑巒阿美語「開學第一天」第 2、3 句說話者與頭像校正為 Kacaw（boy.png）
+      if (key === "lesson" && Number(shard?.dialectId) === 2 && (turn.order === 2 || turn.order === 3)) {
+        return {
+          ...turn,
+          speakerName: "Kacaw",
+          imageUrl: "https://web.klokah.tw/interact/hordequest/img/lesson/boy.png"
+        };
+      }
+      return turn;
+    });
   const characters = (theme?.characters ?? []).filter((character) => character?.id && character?.name);
   const speakerIds = new Set(turns.map((turn) => turn.speaker));
   // 角色清單要涵蓋每一個有發話的人，萬一官方只給了圖檔順序而非出場順序也兜得住。
@@ -485,7 +496,9 @@ export function targetLabel(targetId, quest) {
 export const QUEST_TARGET_NAMES = {
   find: {
     1: { "target-1": "媽媽", "target-2": "哥哥", "target-3": "爸爸" },
+    2: { "target-1": "姊姊", "target-2": "阿嬤", "target-3": "弟弟" },
     3: { "target-1": "弟弟", "target-2": "主角", "target-3": "媽媽" },
+    4: { "target-1": "主角", "target-2": "媽媽", "target-3": "爸爸" },
   }
 };
 
@@ -499,6 +512,9 @@ export function questTargetDisplayName(targetId, quest) {
 
 // 特定關卡任務文字調整。
 export function questPromptText(quest) {
+  if (quest?.themeKey === "find" && quest?.order === 2) {
+    return "阿嬤正在包 cinavu，月桃葉好像不夠了。快點問問看「哪裡有月桃？」，幫忙採月桃葉放進籃子裡吧！";
+  }
   if (quest?.themeKey === "find" && quest?.order === 3) {
     return "爸爸在點聘禮的數量，沒有看到檳榔，被放去哪裡了呢?";
   }

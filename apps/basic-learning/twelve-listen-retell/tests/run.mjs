@@ -17,7 +17,7 @@ assert.ok(page.includes('lang="zh-Hant"'));
 assert.ok(page.includes('<h1 id="page-title">十二年國教</h1>'));
 assert.ok(page.includes("<title>十二年國教｜族語e樂園 AI 實驗室</title>"));
 assert.ok(!page.includes("跟唸（十二年國教）"));
-assert.ok(page.includes("基礎學習 · MISSION 05"));
+assert.ok(page.includes(">基礎學習</p>"));
 assert.ok(page.includes('id="ethnicity"') && page.includes('id="dialect"') && page.includes('id="level"'));
 assert.ok(page.includes('id="panel-audio"') && page.includes('id="panel-speech"'));
 assert.ok(page.includes('id="record"') && page.includes('id="result"') && page.includes('id="report"'));

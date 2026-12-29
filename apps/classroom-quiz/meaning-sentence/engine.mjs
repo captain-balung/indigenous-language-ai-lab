@@ -155,7 +155,7 @@ async function verifyServices() {
     reply: "先辨識，再判斷回答有沒有答到問句"
   };
   notes.push(serviceNote[mode]);
-  notes.push("語意使用 vLLM AI 判別");
+  // 健康狀態簡化顯示，移除工程字樣
   statusNote = notes.join("；");
   showStatus();
   updateStart();
@@ -496,7 +496,7 @@ function renderResultCard(result, reveal) {
   if (result.mode === "reply" && result.type === "retry") [headline, detail] = ["未過", "這次沒有答到問句。"];
   const question = round[index];
   const textbook = result.mode === "reply"
-    ? `<dt>問句</dt><dd>${escapeHtml(question.chineseText)}</dd>`
+    ? `<dt>問句族語</dt><dd class="indigenous-text">${escapeHtml(question.indigenousText)}</dd><dt>問句中文</dt><dd>${escapeHtml(question.chineseText)}</dd>`
     : reveal && result.type !== "unavailable"
       ? `<dt>教材族語</dt><dd>${escapeHtml(question.indigenousText)}</dd><dt>教材中文</dt><dd>${escapeHtml(question.chineseText)}</dd>`
       : "";

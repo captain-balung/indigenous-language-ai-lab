@@ -13,7 +13,7 @@ const data = read("apps/shared/twelve-data.mjs");
 assert.ok(page.includes('lang="zh-Hant"'));
 assert.ok(page.includes('<h1 id="page-title">十二年國教</h1>'));
 assert.ok(page.includes("<title>十二年國教｜族語e樂園 AI 實驗室</title>"));
-assert.ok(page.includes("課堂測驗 · MISSION 05"));
+assert.ok(page.includes(">課堂測驗</p>"));
 assert.ok(page.includes('<p id="question-text"></p>'));
 assert.ok(page.includes('<p id="question-subtext" hidden></p>'));
 assert.ok(!page.includes('id="hint-toggle"') && !page.includes('id="hint-panel"'), "課堂發音練習不得有看提示");

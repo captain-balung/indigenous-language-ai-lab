@@ -11,7 +11,7 @@ const engine = read("apps/classroom-quiz/meaning-sentence/engine.mjs");
 
 assert.ok(page.includes('lang="zh-Hant"'));
 assert.ok(page.includes("跟唸"));
-assert.ok(page.includes("基礎學習 · MISSION 01"));
+assert.ok(page.includes(">基礎學習</p>"));
 assert.ok(page.includes('id="panel-audio"') && page.includes('id="panel-speech"'));
 assert.ok(page.includes('class="hint-toggle"') && page.includes('aria-expanded="false"') && page.includes('aria-controls="hint-panel"'), "跟唸需有預設收合的看提示");
 assert.ok(page.includes('id="hint-panel" class="sentence-hint" hidden'));
