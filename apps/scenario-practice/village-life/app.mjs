@@ -523,6 +523,7 @@ ui.start.addEventListener("click", () => {
 // 但語言別與已載入的教材留著，改場景或改語言別就能直接重來。
 function showSetup() {
   setPlayingMode(false);
+  setQuestHistoryOpen(false);
   resetProgress();
   ui.setup.hidden = false;
   ui.sceneIntro.textContent = "";

@@ -1141,6 +1141,7 @@ ui.checkout.addEventListener("click", () => {
     return;
   }
   clearCheckoutFeedback();
+  setHistoryOpen(false);
   ui.scene.hidden = true;
   ui.report.hidden = false;
   ui.reportHeadline.textContent = outcome.headline;

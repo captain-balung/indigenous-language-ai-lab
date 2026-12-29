@@ -155,15 +155,6 @@
           </div>
         </div>
       </div>
-      <aside id="history-panel" class="history-drawer" role="region" aria-labelledby="history-title" hidden>
-        <div class="history-drawer__head">
-          <h3 id="history-title">對話與輸入紀錄</h3>
-          <button id="history-close" type="button" class="history-drawer__close" aria-label="關閉對話與輸入紀錄">關閉 ✕</button>
-        </div>
-        <div class="history-drawer__body">
-          <ul id="history-list" class="history-list"></ul>
-        </div>
-      </aside>
     </section>
 
     <section id="report" class="report panel" hidden aria-labelledby="report-title">
@@ -178,6 +169,16 @@
       </div>
     </section>
   </main>
+
+  <aside id="history-panel" class="history-drawer" role="region" aria-labelledby="history-title" hidden>
+    <div class="history-drawer__head">
+      <h3 id="history-title">對話與輸入紀錄</h3>
+      <button id="history-close" type="button" class="history-drawer__close" aria-label="關閉對話與輸入紀錄">關閉 ✕</button>
+    </div>
+    <div class="history-drawer__body">
+      <ul id="history-list" class="history-list"></ul>
+    </div>
+  </aside>
 
   <script type="module" src="/apps/scenario-practice/market-helper/app.mjs"></script>
 </body>
