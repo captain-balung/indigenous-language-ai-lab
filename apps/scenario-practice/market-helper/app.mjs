@@ -99,10 +99,14 @@ function setVendorSayPlain(text) {
   if (ui.vendorSay) ui.vendorSay.textContent = text;
 }
 
-/** 攤主回覆只有中文、沒有族語句，直接顯示中文（不加「中」按鈕）。 */
-function setVendorReply(reply) {
+/** 攤主回覆只有中文、沒有族語句，直接顯示中文；有對錯語意時附上全站統一 ○／✕ SVG。 */
+function setVendorReply(reply, ok = null) {
   if (!ui.vendorSay) return;
-  ui.vendorSay.textContent = reply;
+  if (ok === null) {
+    ui.vendorSay.textContent = reply;
+    return;
+  }
+  ui.vendorSay.innerHTML = `<span class="vendor-reply__row">${judgeMarkSvg(ok, 18)}<span>${escapeHtml(reply)}</span></span>`;
 }
 
 function setCheckoutFeedback(text, ok = null) {
@@ -1026,7 +1030,7 @@ async function submitTurn(epoch) {
     const next = catalog.find((row) => !unlocks.asked.has(row.id));
     if (next) selectedItemId = next.id;
     const reply = alignedReply ? `${alignedReply}（${item.chineseText}：${quote}）` : `${item.chineseText}：${quote}`;
-    setVendorReply(reply);
+    setVendorReply(reply, true);
     recordTurnHistory({ phase: turnPhase, item, inputKind, indigenous, translation: historyTranslation, vendorReply: reply, ok: true });
     finishSpoken(epoch, { keepSelf: useVoice });
     return;
@@ -1035,7 +1039,7 @@ async function submitTurn(epoch) {
     wrongCounts.set(key, 0);
     const quote = priceQuote(item, unlocks);
     const reply = alignedReply ? `${alignedReply}（${item.chineseText}：${quote}）` : `${item.chineseText}：${quote}`;
-    setVendorReply(reply);
+    setVendorReply(reply, true);
     recordTurnHistory({ phase: turnPhase, item, inputKind, indigenous, translation: historyTranslation, vendorReply: reply, ok: true });
     finishSpoken(epoch, { keepSelf: useVoice });
     return;
@@ -1056,7 +1060,7 @@ async function submitTurn(epoch) {
     } else {
       reply = alignedReply ? `${alignedReply} 不過${BARGAIN_REJECT}` : BARGAIN_REJECT;
     }
-    setVendorReply(reply);
+    setVendorReply(reply, true);
     recordTurnHistory({ phase: turnPhase, item, inputKind, indigenous, translation: historyTranslation, vendorReply: reply, ok: true });
     finishSpoken(epoch, { keepSelf: useVoice });
     return;
@@ -1064,7 +1068,7 @@ async function submitTurn(epoch) {
 
   wrongCounts.set(key, currentWrong + 1);
   const retryReply = alignedReply || "聽不懂，再說一次。";
-  setVendorReply(retryReply);
+  setVendorReply(retryReply, false);
   recordTurnHistory({
     phase: turnPhase,
     item,
