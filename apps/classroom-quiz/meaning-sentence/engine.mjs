@@ -256,7 +256,11 @@ function showQuestion() {
   setHidden(ui.speech, !SPEECH.has(question.mode));
   setHidden(ui.submit, question.mode !== "compose");
   if (ui.answer) ui.answer.value = savedState.typed ?? "";
-  if (ui.submit) ui.submit.disabled = !ui.answer?.value.trim();
+  if (ui.submit) {
+    ui.submit.disabled = !ui.answer?.value.trim();
+    ui.submit.textContent = "送出答案";
+  }
+  if (ui.answer) ui.answer.disabled = false;
   setHidden(ui.skipAudio, true);
   ui.result.hidden = true;
   if (ui.prev) {
@@ -362,10 +366,15 @@ async function gradeCompose(answer) {
   const current = attempt;
   if (!question || pending) return;
   pending = true;
-  ui.submit.disabled = true;
+  if (ui.submit) {
+    ui.submit.disabled = true;
+    ui.submit.textContent = "確認中，請稍候…";
+  }
+  if (ui.answer) ui.answer.disabled = true;
   const exact = exactMatch(answer, question.indigenousText, selectedDialect.ethnicity);
+  const timeoutGuard = new Promise((_, reject) => setTimeout(() => reject(new Error("判定逾時，請重試")), 15000));
   try {
-    const translation = await translateToZh(answer, selectedDialect.code);
+    const translation = await Promise.race([translateToZh(answer, selectedDialect.code), timeoutGuard]);
     const ruleVerdict = verdictFromTranslation({ exact, translation, chineseText: question.chineseText });
     let verdict = ruleVerdict;
     let verdictBy = null;
@@ -388,8 +397,9 @@ async function gradeCompose(answer) {
       rationale,
       mode: "compose"
     }, true, current);
-  } catch {
-    finish({ type: exact ? "exact" : "unavailable", mode: "compose" }, exact, current);
+  } catch (error) {
+    const timedOut = /逾時/.test(error?.message || "");
+    finish({ type: exact ? "exact" : "unavailable", mode: "compose", timeout: timedOut }, exact, current);
   }
 }
 
@@ -485,15 +495,15 @@ function renderResultCard(result, reveal) {
   ui.result.hidden = false;
   ui.result.dataset.state = result.type;
   const headlines = {
-    exact: ["通過", result.translation ? "字面與教材一致。下方是系統懂成的中文。" : "與教材字面一致，沒有呼叫翻譯。"],
-    semantic: ["通過", "意思與教材相近。"],
-    word: ["通過", "關鍵單字正確，教材完整句如下。"],
-    retry: ["未過", "這次和教材不相同。"],
-    unavailable: ["不計分", "這題沒有完成判定，請稍後再試。"]
+    exact: ["○ 通過", result.translation ? "字面與教材一致。下方是系統懂成的中文。" : "與教材字面一致，沒有呼叫翻譯。"],
+    semantic: ["○ 通過", "意思與教材相近。"],
+    word: ["○ 通過", "關鍵單字正確，教材完整句如下。"],
+    retry: ["✕ 未過", "這次和教材不相同。"],
+    unavailable: ["不計分", result.timeout ? "判定逾時，請重試。" : "這題沒有完成判定，請稍後再試。"]
   };
   let [headline, detail] = headlines[result.type] || headlines.unavailable;
-  if (result.mode === "reply" && result.type === "semantic") [headline, detail] = ["通過", "有答到問句。"];
-  if (result.mode === "reply" && result.type === "retry") [headline, detail] = ["未過", "這次沒有答到問句。"];
+  if (result.mode === "reply" && result.type === "semantic") [headline, detail] = ["○ 通過", "有答到問句。"];
+  if (result.mode === "reply" && result.type === "retry") [headline, detail] = ["✕ 未過", "這次沒有答到問句。"];
   const question = round[index];
   const textbook = result.mode === "reply"
     ? `<dt>問句族語</dt><dd class="indigenous-text">${escapeHtml(question.indigenousText)}</dd><dt>問句中文</dt><dd>${escapeHtml(question.chineseText)}</dd>`
@@ -510,7 +520,11 @@ function finish(result, reveal, current) {
   if (current !== attempt) return;
   pending = false;
   graded = true;
-  if (ui.submit) ui.submit.disabled = !ui.answer?.value.trim();
+  if (ui.submit) {
+    ui.submit.disabled = !ui.answer?.value.trim();
+    ui.submit.textContent = "送出答案";
+  }
+  if (ui.answer) ui.answer.disabled = false;
   if (ui.record) {
     ui.record.disabled = !(supportsRecording() && asrUsable(selectedDialect?.ethnicity));
     ui.recordLabel.textContent = recordingStore.get(index) ? "再錄一次" : "開始錄音";

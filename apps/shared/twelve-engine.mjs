@@ -309,12 +309,8 @@ async function verifyServices() {
   } else {
     notes.push("語音辨識即時清單暫時無法取得，改以內建對照表送出");
   }
-  if (activity === "retell") notes.push("先辨識，再把聽到的句子翻成中文");
-  if (activity === "pronounce") notes.push("先辨識；與教材字面一致時不另外翻譯");
-  if (activity === "translate") notes.push("打字會把句子送去翻譯；錄音先辨識再翻譯");
   // 健康狀態簡化顯示，移除工程字樣
-  if (!supportsRecording()) notes.push("這個瀏覽器不支援錄音，錄音模式無法使用");
-  statusNote = notes.join("；");
+  statusNote = supportsRecording() ? "● 服務正常" : "這個瀏覽器不支援錄音，錄音模式無法使用";
   showStatus();
   updateStart();
 }

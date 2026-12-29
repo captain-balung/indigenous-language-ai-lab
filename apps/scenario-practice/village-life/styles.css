@@ -295,7 +295,7 @@ ul.quest-shopping{margin:.2rem 0 1rem;padding-left:1.2rem;font-weight:800;line-h
   .scene-body--quest{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,400px);gap:1.1rem;align-items:start}
   .scene-body--quest .quest-stage{grid-column:1;grid-row:1;width:100%;max-width:none}
   .scene-body--quest .quest-scene{width:min(100%,calc((100dvh - 175px) * 1000 / 707));max-width:1000px;margin-inline:auto}
-  .scene-body--quest .quest-side{grid-column:2;grid-row:1;width:100%;max-width:400px;max-height:calc(100dvh - 155px);overflow-y:auto;padding-right:.2rem;justify-self:end}
+  .scene-body--quest .quest-side{grid-column:2;grid-row:1;width:100%;max-width:400px;min-height:min(520px,calc(100dvh - 175px));max-height:calc(100dvh - 155px);overflow-y:auto;padding-right:.2rem;justify-self:end}
   .stage{width:100%;max-width:1000px}
   .scene-side{width:100%;max-width:400px}
   .stage__bg{width:100%;height:auto;aspect-ratio:1000/700;object-fit:contain}

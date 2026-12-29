@@ -766,7 +766,8 @@ ui.basketItems?.addEventListener("click", (event) => {
 
 ui.toBuy.addEventListener("click", () => {
   phase = "buy";
-  setVendorSayPlain("好的，把清單上的商品拖進菜籃裡，好了按「送出結帳」喔！");
+  ui.scenarioText.textContent = "請依右側清單把商品放進菜籃並送出結帳（別超支）。";
+  setVendorSayPlain("好的，請選購需要的商品吧！");
   clearRecording();
   clearCheckoutFeedback();
   renderPhase();
@@ -778,6 +779,7 @@ ui.toBuy.addEventListener("click", () => {
 
 ui.toAsk.addEventListener("click", () => {
   phase = "ask";
+  applyBrief();
   setVendorSayPlain("您好，請問想看哪一種？");
   clearRecording();
   clearCheckoutFeedback();
