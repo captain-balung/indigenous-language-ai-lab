@@ -980,8 +980,8 @@ assert.ok(
   "任務卡不要再用 is-click-stage／is-static-board 疊回場景"
 );
 assert.ok(
-  stageStyle.includes(".quest-stage .quest-scene"),
-  "三個主題統一使用場景盒外框"
+  stageStyle.includes(".quest-stage{border:3px solid var(--ink);border-radius:24px;overflow:hidden;background:linear-gradient(135deg,#dff3ef,#fff)}"),
+  "三個主題統一使用滿寬 .quest-stage 漸層卡片外框"
 );
 // 原版要問到一次正確句子才顯示 respond-box／take-option／門。
 assert.ok(
