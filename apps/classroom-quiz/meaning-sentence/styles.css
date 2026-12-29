@@ -30,3 +30,7 @@ main{padding:2.4rem 1rem 3rem}
 /* STEP 1 的開始按鈕：整面板寬、放大字級，作為選單的收尾重點 */
 #start{width:100%;min-height:56px;font-size:1.1rem;margin-top:.4rem}
 #next{background:var(--coral);color:#fff}
+.result>strong{display:inline-flex;align-items:center;gap:.45rem}
+.result-mark{display:inline-grid;place-items:center;width:1.6rem;height:1.6rem;border:2.5px solid currentColor;border-radius:50%;background:#fff;font-family:system-ui,-apple-system,sans-serif;font-size:1rem;font-weight:900;line-height:1}
+.result-mark--ok{color:#185235}
+.result-mark--retry{color:#b83828}
