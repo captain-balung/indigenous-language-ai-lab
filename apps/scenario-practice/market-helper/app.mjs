@@ -96,10 +96,10 @@ function setVendorSayPlain(text) {
   if (ui.vendorSay) ui.vendorSay.textContent = text;
 }
 
-/** 攤主回覆的中文預設隱藏，按「中」才顯示。 */
+/** 攤主回覆只有中文、沒有族語句，直接顯示中文（不加「中」按鈕）。 */
 function setVendorReply(reply) {
   if (!ui.vendorSay) return;
-  ui.vendorSay.innerHTML = `攤主：${zhWrap(reply, "顯示或隱藏攤主回覆")}`;
+  ui.vendorSay.textContent = reply;
 }
 
 function setCheckoutFeedback(text) {

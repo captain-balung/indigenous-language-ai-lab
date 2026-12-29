@@ -99,7 +99,7 @@ export function sentencePool(shard, level, { key = "id", requireAudio = false } 
 export function normalizeText(value) {
   return String(value ?? "")
     .normalize("NFC")
-    .replace(/[‘’‛`´]/g, "'")
+    .replace(/[‘’‛\u02BB\u02BC`´]/g, "'")
     .replace(/\s+/g, " ")
     .trim();
 }

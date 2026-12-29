@@ -71,7 +71,7 @@ let pendingSelectAdvance = null;
 
 /* ══════════ STEP 1：語別與服務狀態 ══════════ */
 
-ui.ethnicity.innerHTML = '<option value="">請選擇語言別</option>' +
+ui.ethnicity.innerHTML = '<option value="">請選擇族別</option>' +
   ETHNICITIES.map((name) => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`).join("");
 
 ui.ethnicity.addEventListener("change", () => {

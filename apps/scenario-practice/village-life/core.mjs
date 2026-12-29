@@ -129,7 +129,7 @@ export function judgedCount(exchanges) {
 // 課堂測驗用的 verdictFromTranslation 要求中文逐字相同，語音辨識輸出卻很少帶標點，
 // 教材中文也常帶句末語助詞（「還沒耶！」）。情境對話裡照抄教材應該算說對，
 // 所以這裡自己比對：族語去掉標點、中文再去掉句末語助詞後相同就算對上。
-const PUNCTUATION = /[\s，。！？、,.!?'"‘’\u02BC「」『』（）()~…・:：;；\-—]/g;
+const PUNCTUATION = /[\s，。！？、,.!?'"‘’\u02BB\u02BC\u201B「」『』（）()~…・:：;；\-—]/g;
 const TAIL_PARTICLE = /[耶呀喔哦呢啦嘛啊]/;
 
 export function indigenousKey(value, ethnicity) {
@@ -220,9 +220,9 @@ function uniqueHintWords(words, ethnicity) {
 }
 
 const OUTSIDE_ROAD_IMAGES = {
-  "road-1": "./assets/outside-road-1.jpg",
-  "road-2": "./assets/outside-road-2.jpg",
-  "road-3": "./assets/outside-road-3.jpg",
+  "road-1": "/apps/scenario-practice/village-life/assets/outside-road-1.jpg",
+  "road-2": "/apps/scenario-practice/village-life/assets/outside-road-2.jpg",
+  "road-3": "/apps/scenario-practice/village-life/assets/outside-road-3.jpg",
 };
 
 export function questPack(shard, themeKey) {

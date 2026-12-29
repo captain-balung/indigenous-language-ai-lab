@@ -137,15 +137,15 @@ function setQuestNudge(text) {
 
 function formatReplyBlock({ speaker = "", indigenous = "", chinese = "", extraNote = "" } = {}) {
   const hasZh = Boolean(chinese);
-  const headParts = [];
-  if (speaker) headParts.push(`<b>${escapeHtml(speaker)}</b>`);
-  if (hasZh) {
-    headParts.push(`<button type="button" class="zh-toggle" data-zh-toggle aria-expanded="false" aria-label="顯示或隱藏中文翻譯">中</button>`);
-  }
-  const head = headParts.length ? `<span class="quest-reply__head">${headParts.join("")}</span>` : "";
-  const ab = indigenous ? `<span class="quest-reply__ab indigenous-text">${escapeHtml(formatGlottalDisplay(indigenous))}</span>` : "";
+  const head = speaker ? `<span class="quest-reply__head"><b>${escapeHtml(speaker)}</b></span>` : "";
+  const zhBtn = hasZh
+    ? `<button type="button" class="zh-toggle" data-zh-toggle aria-expanded="false" aria-label="顯示或隱藏中文翻譯">中</button>`
+    : "";
+  const ab = indigenous
+    ? `<span class="quest-reply__ab-row"><span class="quest-reply__ab indigenous-text">${escapeHtml(formatGlottalDisplay(indigenous))}</span>${zhBtn}</span>`
+    : zhBtn;
   const zh = hasZh ? `<span class="quest-reply__zh" hidden>（${escapeHtml(chinese)}）</span>` : "";
-  const note = extraNote ? `<span class="quest-reply__zh">${escapeHtml(extraNote)}</span>` : "";
+  const note = extraNote ? `<span class="quest-reply__note">${escapeHtml(extraNote)}</span>` : "";
   return `<span class="quest-reply__line">${head}${ab}${zh}${note}</span>`;
 }
 
@@ -211,11 +211,26 @@ function clock(seconds) {
 // 若寫死比例，object-fit:contain 就會在框內留一圈空白邊。
 function setSceneImage(img, url) {
   img.style.removeProperty("aspect-ratio");
-  img.src = url;
+  const wrap = img.closest(".quest-scene, .stage");
+  if (!url) {
+    img.removeAttribute("src");
+    wrap?.classList.remove("is-loading");
+    return;
+  }
+  wrap?.classList.add("is-loading");
   img.onload = () => {
+    wrap?.classList.remove("is-loading");
     if (img.naturalWidth > 0) img.style.aspectRatio = `${img.naturalWidth} / ${img.naturalHeight}`;
   };
-  img.onerror = () => img.style.removeProperty("aspect-ratio");
+  img.onerror = () => {
+    wrap?.classList.remove("is-loading");
+    img.style.removeProperty("aspect-ratio");
+  };
+  img.src = url;
+  if (img.complete && img.naturalWidth > 0) {
+    wrap?.classList.remove("is-loading");
+    img.style.aspectRatio = `${img.naturalWidth} / ${img.naturalHeight}`;
+  }
 }
 
 function escapeHtml(value) {
@@ -526,7 +541,16 @@ function showExchange() {
   // 來源有三種寬高比（上課用語 1000×700、另外兩個主題 1000×707），
   // 所以圖載入後用它自己的固有比例，否則 object-fit:contain 會在框內留邊。
   setSceneImage(ui.background, exchange.backgroundUrl ?? "");
-  ui.avatar.src = exchange.imageUrl || "";
+  const nextAvatar = exchange.imageUrl || "";
+  if (ui.avatar.getAttribute("src") !== nextAvatar) {
+    ui.avatar.classList.add("is-loading");
+    ui.avatar.onload = () => ui.avatar.classList.remove("is-loading");
+    ui.avatar.onerror = () => ui.avatar.classList.remove("is-loading");
+    ui.avatar.src = nextAvatar;
+    if (!nextAvatar || (ui.avatar.complete && ui.avatar.naturalWidth > 0)) {
+      ui.avatar.classList.remove("is-loading");
+    }
+  }
   ui.avatar.classList.toggle("dialogue__avatar--outside", Boolean(exchange.imageUrl?.includes("/outside/")));
   ui.speaker.textContent = `${exchange.speakerName}說`;
   // 顯示當句中文與族語；不收音、不用開口回應。
@@ -732,6 +756,7 @@ function resetQuestRun() {
   };
   questTarget = null;
   questHistory = [];
+  if (ui.answer) ui.answer.value = "";
   renderQuestHistory();
   setQuestHistoryOpen(false);
   setSubmitBusy(false);
@@ -1403,6 +1428,7 @@ function selectTarget(targetId) {
     questState.selectedCard = null;
     renderNameTagsPanel(quest);
   }
+  if (questTarget !== targetId && ui.answer) ui.answer.value = "";
   questTarget = targetId;
   syncTargetLooks();
   ui.questSpeaker.textContent = "任務";
@@ -1889,6 +1915,7 @@ function autoAskClick() {
       ?? quest.targets.find((target) => !questState.learned.includes(target.id))?.id;
   const line = questLineFor(quest, targetId);
   if (!line) return;
+  if (questTarget !== targetId && ui.answer) ui.answer.value = "";
   questTarget = targetId;
   syncTargetLooks();
   // 系統代說：示範句播完接同學回應，關卡照樣往下走。畫面上不另寫

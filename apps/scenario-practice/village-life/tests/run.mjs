@@ -1153,9 +1153,9 @@ assert.ok(appCode.includes("playJudgeSound(outcome.ok)"), "確定鍵判定要播
   assert.deepEqual(
     outQ2Opts.map((option) => [option.id, option.imageUrl]),
     [
-      ["road-1", "./assets/outside-road-1.jpg"],
-      ["road-2", "./assets/outside-road-2.jpg"],
-      ["road-3", "./assets/outside-road-3.jpg"],
+      ["road-1", "/apps/scenario-practice/village-life/assets/outside-road-1.jpg"],
+      ["road-2", "/apps/scenario-practice/village-life/assets/outside-road-2.jpg"],
+      ["road-3", "/apps/scenario-practice/village-life/assets/outside-road-3.jpg"],
     ],
     "戶外活動第 2 關溪邊方向選項須改用新版靜態圖片"
   );

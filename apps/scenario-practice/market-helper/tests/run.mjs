@@ -241,9 +241,9 @@ assert.ok(/epoch === runEpoch\) \{ setState\("slow"\)/.test(appCode), "慢提示
 assert.ok(/mode\(\) === "voice"[\s\S]*?ui\.submit\.hidden = true/.test(appCode), "語音模式必須隱藏送出鈕");
 assert.ok(appCode.includes("buildBrief"));
 assert.ok(appCode.includes("judgeCheckout"));
-assert.ok(appCode.includes("聽不懂，再說一次。") && appCode.includes("setVendorReply"), "沒聽懂要由攤主回應並以「中」按鈕隱藏中文");
+assert.ok(appCode.includes("聽不懂，再說一次。") && appCode.includes("setVendorReply"), "沒聽懂要由攤主回應");
 assert.ok(appCode.includes("formatGlottalDisplay"), "需套用喉塞音顯示正規化");
-assert.ok(appCode.includes("data-zh-toggle") && appCode.includes("setVendorReply"), "市場小幫手回答後要用「中」按鈕切換中文");
+assert.ok(/function setVendorReply[\s\S]{0,160}textContent\s*=\s*reply/.test(appCode), "攤主回覆只有中文，應直接顯示不加「中」按鈕");
 assert.ok(!appCode.includes("顯示或隱藏此筆中文"), "對話紀錄是使用者主動打開的紀錄，不應再逐筆加中按鈕");
 assert.ok(!page.includes("report-zh-toggle") && !appCode.includes("reportZhToggle"), "任務成功結帳結果不需再用中按鈕隱藏");
 assert.ok(!page.includes("qty-row") && !appCode.includes("ui.qty"), "不要殘留要買幾顆／條的數量按鈕");
