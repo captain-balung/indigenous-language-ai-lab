@@ -869,7 +869,8 @@ ui.retry.addEventListener("click", () => { runFlow(); });
 
 async function translateAnswer(text) {
   if (!selectedDialect) throw new Error("尚未選語言別");
-  return translateToZh(text, selectedDialect.code);
+  const timeoutGuard = new Promise((_, reject) => setTimeout(() => reject(new Error("判定逾時，請重試")), 15000));
+  return Promise.race([translateToZh(text, selectedDialect.code), timeoutGuard]);
 }
 
 function dropped(epoch) {
@@ -1019,7 +1020,7 @@ async function submitTurn(epoch) {
     const quote = priceQuote(item, unlocks);
     const next = catalog.find((row) => !unlocks.asked.has(row.id));
     if (next) selectedItemId = next.id;
-    const reply = alignedReply || `這項${item.chineseText}很新鮮喔，價格已標在貨架上了！`;
+    const reply = alignedReply ? `${alignedReply}（${item.chineseText}：${quote}）` : `${item.chineseText}：${quote}`;
     setVendorReply(reply);
     recordTurnHistory({ phase: turnPhase, item, inputKind, indigenous, translation: historyTranslation, vendorReply: reply, ok: true });
     finishSpoken(epoch, { keepSelf: useVoice });
@@ -1027,7 +1028,8 @@ async function submitTurn(epoch) {
   }
   if (judged.intent === "price") {
     wrongCounts.set(key, 0);
-    const reply = alignedReply || `這項${item.chineseText}很新鮮喔，價格已標在貨架上了！`;
+    const quote = priceQuote(item, unlocks);
+    const reply = alignedReply ? `${alignedReply}（${item.chineseText}：${quote}）` : `${item.chineseText}：${quote}`;
     setVendorReply(reply);
     recordTurnHistory({ phase: turnPhase, item, inputKind, indigenous, translation: historyTranslation, vendorReply: reply, ok: true });
     finishSpoken(epoch, { keepSelf: useVoice });

@@ -36,7 +36,7 @@ const ui = {
   questOffer: $("#quest-offer"), startQuest: $("#start-quest"), toQuest: $("#to-quest"),
   toDialogue: $("#to-dialogue"), questLevels: $("#quest-levels"),
   quest: $("#quest"), questLabel: $("#quest-label"), questCount: $("#quest-count"),
-  questBack: $("#quest-back"), questBackSetup: $("#quest-back-setup"), questProgress: $("#quest-progress"),
+  questBack: $("#quest-back"), questProgress: $("#quest-progress"),
   questHint: $("#quest-hint"), questHintBox: $("#quest-hint-box"), questHintWords: $("#quest-hint-words"),
   questBody: $("#quest-body"), questSide: $("#quest-side"), questGoal: $("#quest-goal"),
   questFeedback: $("#quest-feedback"), questFeedbackMark: $("#quest-feedback-mark"), questFeedbackText: $("#quest-feedback-text"),
@@ -729,7 +729,6 @@ ui.toQuest.addEventListener("click", () => startQuest());
 ui.toDialogue.addEventListener("click", backToDialogue);
 ui.startQuest.addEventListener("click", startQuest);
 ui.questBack.addEventListener("click", backToDialogue);
-ui.questBackSetup?.addEventListener("click", showSetup);
 
 function currentQuest() {
   return quests[questIndex] ?? null;

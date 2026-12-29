@@ -399,7 +399,12 @@ async function gradeCompose(answer) {
     }, true, current);
   } catch (error) {
     const timedOut = /逾時/.test(error?.message || "");
-    finish({ type: exact ? "exact" : "unavailable", mode: "compose", timeout: timedOut }, exact, current);
+    finish({
+      type: exact ? "exact" : "retry",
+      mode: "compose",
+      timeout: timedOut,
+      fallbackNote: timedOut ? "判定逾時，請重試（已先改用教材字面比對）。" : "翻譯服務暫時連不上，已改用教材字面比對。"
+    }, exact, current);
   }
 }
 
@@ -502,6 +507,7 @@ function renderResultCard(result, reveal) {
     unavailable: ["不計分", result.timeout ? "判定逾時，請重試。" : "這題沒有完成判定，請稍後再試。"]
   };
   let [headline, detail] = headlines[result.type] || headlines.unavailable;
+  if (result.fallbackNote) detail = result.fallbackNote;
   if (result.mode === "reply" && result.type === "semantic") [headline, detail] = ["○ 通過", "有答到問句。"];
   if (result.mode === "reply" && result.type === "retry") [headline, detail] = ["✕ 未過", "這次沒有答到問句。"];
   const question = round[index];
